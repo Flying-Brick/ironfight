@@ -1,0 +1,3976 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>钢铁对决 · 双人对战 ver 1.2.10 alpha</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0e1116; color: #c9d3df;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 13px; height: 100vh; overflow: hidden;
+  }
+  button { font-family: inherit; cursor: pointer; }
+
+  #draftScreen { height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 24px 24px; overflow-y: auto; }
+  #draftScreen h1 { font-size: 26px; letter-spacing: 4px; color: #e8a33d; margin: 20px 0 6px; text-shadow: 0 0 18px rgba(232,163,61,.4); flex-shrink: 0; }
+  #draftPrompt { color: #8b98a8; margin-bottom: 10px; font-size: 15px; flex-shrink: 0; }
+  /* v1.2.8 修订版：已选单位信息 + 筛选条随页面滚动固定在顶部 */
+  #draftSticky {
+    position: sticky; top: 0; z-index: 30; flex-shrink: 0;
+    width: 100%; max-width: 1500px; padding: 6px 0 10px;
+    background: linear-gradient(180deg, #0e1116 0%, #0e1116 92%, rgba(14,17,22,0) 100%);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #draftFilters { display: flex; flex-wrap: wrap; gap: 6px 18px; width: 100%; }
+  .flt-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .flt-label { font-size: 11px; color: #6e7d8f; letter-spacing: 2px; margin-right: 2px; }
+  .flt-btn { background: #1a222c; border: 1px solid #2c3a4b; color: #93a1b1; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; transition: .12s; }
+  .flt-btn:hover { border-color: #4a627a; color: #d7e2ee; }
+  .flt-btn.active { border-color: #e8a33d; background: #2a2210; color: #ffd58a; box-shadow: 0 0 0 1px #e8a33d inset; }
+  #draftEmpty { color: #6e7d8f; font-size: 13px; letter-spacing: 1px; padding: 18px 4px; grid-column: 1 / -1; }
+  #draftPool { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 12px; width: 100%; max-width: 1500px; margin-bottom: 16px; align-items: start; }
+  .pool-card { background: #171d25; border: 1px solid #2a3542; border-radius: 10px; padding: 12px; transition: .15s; user-select: none; cursor: pointer; position: relative; }
+  .pool-card:hover { border-color: #e8a33d; background: #1c242e; }
+  .pool-card.picked { border-color: #3fb950; background: #16241a; box-shadow: 0 0 0 1px #3fb950 inset; }
+  .pool-card .pc-name { font-size: 15px; font-weight: 700; color: #dbe4ee; margin-bottom: 3px; }
+  .pool-card .pc-type { font-size: 11px; color: #7d8b9c; margin-bottom: 6px; }
+  .beast-mark { color: #ffb454; letter-spacing: 1px; }
+  .nat-german { color:#d4a26a; } .nat-soviet { color:#d47a7a; } .nat-american { color:#6fbf73; } .nat-british { color:#8fb8e0; } .nat-japanese { color:#c9a7e0; }
+
+  .pc-stats-row { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: #9aa8b8; margin: 4px 0 6px; }
+  .pc-stats-row span { white-space: nowrap; }
+  .pc-stats-row b { color: #cfd9e5; font-weight: 600; }
+  .pc-stats-row small { color: #6e7d8f; font-size: 10px; }
+
+  .pc-passive {
+    font-size: 11px; color: #d8b070; background: #1a1710;
+    border-left: 2px solid #8a6a2a; padding: 4px 7px; margin: 5px 0;
+    border-radius: 3px; line-height: 1.5;
+  }
+  .pc-passive.none { color: #5c6775; background: #141920; border-left-color: #263040; }
+
+  .pc-skills { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+  .pc-skill-line { font-size: 11px; border-top: 1px dashed #263040; padding-top: 4px; }
+  .pc-skill-line .sk-name { color: #e8a33d; font-weight: 600; }
+  .pc-skill-line .sk-cost { color: #6e7d8f; margin-left: 6px; font-size: 10px; }
+  .pc-skill-line .sk-desc { color: #8b98a8; margin-top: 2px; line-height: 1.5; }
+
+  .variant-toggle {
+    margin-top: 8px; padding: 4px 10px; border-radius: 5px;
+    border: 1px solid #4a627a; background: #1a222c; color: #9fb0c2;
+    font-size: 11px; cursor: pointer; transition: .12s; width: 100%; text-align: center;
+  }
+  .variant-toggle:hover { border-color: #e8a33d; color: #ffd58a; background: #2a2210; }
+
+  #draftPicks { display: flex; gap: 8px; min-height: 54px; align-items: stretch; flex-wrap: wrap; }
+  .pick-slot { width: 190px; min-height: 54px; padding: 5px 8px; border: 1px dashed #33404f; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; gap: 2px; color: #4d5b6b; font-size: 12px; background: #10151b; }
+  .pick-slot.filled { border-style: solid; border-color: #e8a33d; background: #1d1a12; }
+  .pick-slot .ps-name { font-size: 12.5px; font-weight: 700; color: #e8a33d; line-height: 1.3; }
+  .pick-slot .ps-meta { font-size: 10.5px; color: #94897a; line-height: 1.3; }
+  .pick-slot .ps-meta b { color: #cfd9e5; font-weight: 600; }
+  #draftConfirm { padding: 10px 40px; border-radius: 8px; border: none; font-size: 15px; font-weight: 700; background: #e8a33d; color: #10141a; letter-spacing: 2px; }
+  #draftConfirm:disabled { background: #333c48; color: #67717e; cursor: not-allowed; }
+
+  #modeScreen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 18px; }
+  #modeScreen h1 { font-size: 30px; letter-spacing: 6px; color: #e8a33d; text-shadow: 0 0 18px rgba(232,163,61,.4); }
+  #modeScreen h1 small { font-size: 14px; letter-spacing: 1px; color: #6e7d8f; }
+  .mode-sub { color: #8b98a8; letter-spacing: 2px; }
+  .mode-group { display: flex; flex-direction: column; gap: 8px; width: 420px; max-width: 90vw; background: #141b23; border: 1px solid #26313e; border-radius: 10px; padding: 14px 16px; }
+  .mode-label { font-size: 12px; color: #6e7d8f; letter-spacing: 2px; }
+  .mode-group .opts { display: flex; gap: 10px; flex-wrap: wrap; }
+  .opt-btn { flex: 1; min-width: 160px; text-align: left; background: #1a222c; border: 1px solid #2c3a4b; color: #9fb0c2; border-radius: 7px; padding: 9px 12px; font-size: 13px; transition: .12s; }
+  .opt-btn:hover { border-color: #4a627a; color: #d7e2ee; }
+  .opt-btn.active { border-color: #e8a33d; background: #2a2210; color: #ffd58a; box-shadow: 0 0 0 1px #e8a33d inset; }
+  #modePreset { color: #8b98a8; font-size: 13px; letter-spacing: 1px; }
+  #modePreset b { color: #e8a33d; }
+  #toDraftBtn { margin-top: 4px; padding: 12px 56px; border-radius: 9px; border: none; font-size: 16px; font-weight: 700; letter-spacing: 4px; background: #e8a33d; color: #10141a; }
+  #toDraftBtn:hover { background: #ffbc5c; }
+
+  .pool-card.locked-out { opacity: .28; pointer-events: none; filter: grayscale(.6); }
+  .pick-slot { box-sizing: border-box; cursor: pointer; transition: .12s; }
+  /* v1.2.10：选人页顶部固定栏（确认阵容 + 槽位交互） */
+  #draftTopRow { display: flex; align-items: center; gap: 12px; width: 100%; flex-wrap: wrap; }
+  #draftPicks { flex: 1 1 auto; }
+  #draftConfirm { margin-left: auto; padding: 9px 26px; font-size: 14px; letter-spacing: 2px; }
+  .pick-slot.selected { border-color: #58a6ff !important; border-style: solid; background: #101a24; box-shadow: 0 0 0 2px #58a6ff inset; }
+  .pick-slot .ps-hint { font-size: 10px; color: #4d5b6b; }
+  .pick-slot:hover { border-color: #4a627a; }
+  .flt-hint { font-size: 10.5px; color: #5c6775; letter-spacing: .5px; width: 100%; }
+
+  #gameScreen { display: none; flex-direction: column; height: 100vh; }
+  #topbar { display: flex; align-items: center; gap: 20px; padding: 8px 16px; background: #151b23; border-bottom: 2px solid #232d3a; flex-shrink: 0; }
+  #turnLabel { font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+  #turnLabel.p0 { color: #58a6ff; } #turnLabel.p1 { color: #f85149; }
+  #roundLabel { color: #8b98a8; }
+  #topbar .spacer { flex: 1; }
+  #endTurnBtn { padding: 8px 26px; border-radius: 6px; border: none; font-weight: 700; font-size: 14px; background: #e8a33d; color: #10141a; letter-spacing: 1px; }
+  #endTurnBtn:hover { background: #ffbc5c; }
+  #endTurnBtn:disabled { background:#333c48; color:#67717e; cursor: not-allowed; }
+
+  #mainArea { display: flex; flex: 1; overflow: hidden; }
+  .side { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .side.p0 { background: linear-gradient(180deg, #0f1720 0%, #0e1116 100%); }
+  .side.p1 { background: linear-gradient(180deg, #1a1013 0%, #0e1116 100%); }
+  .side-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 14px; letter-spacing: 1px; flex-shrink: 0; }
+  .side.p0 .side-header { background: #12202e; color: #58a6ff; border: 1px solid #1f3a55; }
+  .side.p1 .side-header { background: #291417; color: #f85149; border: 1px solid #4b2226; }
+  .cp-badge { font-size: 13px; background: #0b0f14; padding: 2px 10px; border-radius: 20px; }
+  .cp-badge.cp0 { color: #58a6ff; } .cp-badge.cp1 { color: #f85149; }
+
+  #logPanel { flex: 0 0 270px; background: #0b0e12; border-left: 1px solid #1d2530; border-right: 1px solid #1d2530; display: flex; flex-direction: column; }
+  #logTitle { padding: 8px 12px; color: #6e7d8f; font-size: 12px; letter-spacing: 2px; border-bottom: 1px solid #1d2530; flex-shrink: 0;}
+  #logBody { flex: 1; overflow-y: auto; padding: 8px 12px; font-size: 12px; line-height: 1.65; }
+  .log-line { color: #93a1b1; border-bottom: 1px solid #131922; padding: 2px 0; word-break: break-all;}
+  .log-line.hl { color: #e8a33d; font-weight: 600; }
+  .log-line.dmg { color: #f0a0a0; }
+  .log-line.kill { color: #ff6b6b; font-weight: 700; }
+  .log-line.good { color: #7ee787; }
+
+  .unit { background: #171d25; border: 1px solid #2a3542; border-radius: 10px; padding: 9px 11px; position: relative; transition: .18s; }
+  .side.p0 .unit { border-left: 3px solid #2f6ea8; }
+  .side.p1 .unit { border-left: 3px solid #a8402f; }
+  .unit.dead { opacity: .35; filter: grayscale(1); }
+  .unit.locked { box-shadow: 0 0 0 1px #e8a33d55 inset; }
+  .unit.targetable { cursor: pointer; border-color: #ff6b6b !important; box-shadow: 0 0 12px #ff6b6b88; animation: pulse 1.1s infinite; }
+  .unit.executing {
+    border-color: #ffd700 !important;
+    box-shadow: 0 0 0 2px #ffd700, 0 0 26px #ffd700aa;
+    background: #20241a;
+  }
+  .unit.executing .u-name { color: #ffd870; }
+  @keyframes pulse { 50% { box-shadow: 0 0 20px #ff6b6baa; } }
+
+  .u-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .u-name { font-weight: 700; font-size: 14px; color: #e2eaf3; }
+  .u-type { font-size: 10px; padding: 1px 7px; border-radius: 20px; background: #223042; color: #7fa8d0; }
+  .u-type.heavy { background: #33262a; color: #e08a7f; }
+  .u-type.medium { background: #2c2b22; color: #d4bd6a; }
+
+  .hp-bar { position: relative; height: 15px; background: #0b0f14; border-radius: 4px; overflow: hidden; margin-bottom: 5px; border: 1px solid #232d3a; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #2ea043, #56d364); transition: width .25s; }
+  .hp-fill.low { background: linear-gradient(90deg, #a3352b, #f85149); }
+  .hp-fill.mid { background: linear-gradient(90deg, #a37b1b, #e8a33d); }
+  .hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  .u-stats { display: flex; gap: 12px; font-size: 11.5px; color: #8fa0b3; flex-wrap: wrap; margin-bottom: 5px;}
+  .u-stats b { color: #cfd9e5; }
+  .tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tag { font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 600; }
+  .tag.stun { background:#4a2b6b; color:#c9a7ff; }
+  .tag.hidden { background:#1f3a4a; color:#6fd0f0; }
+  .tag.vig { background:#3a3320; color:#e8c35a; }
+  .tag.taunt { background:#4a2020; color:#ff8a80; }
+  .tag.mark { background:#3a2030; color:#ff7ab8; }
+  .tag.vuln { background:#4a2030; color:#ff5c8a; }
+  .tag.order { background:#3a2a10; color:#e8a33d; }
+  .tag.cruise { background:#1f3a2a; color:#6ff0a0; }
+  .tag.burn { background:#3a2410; color:#ff9a4d; }
+  .tag.aa { background:#1a2a3a; color:#7ac0ff; }
+  .tag.wing { background:#2a1a3a; color:#d0a0ff; }
+  .tag.guard { background:#1f3a2a; color:#6ff0a0; }
+
+  .skill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .btn-skill { background: #1f2937; border: 1px solid #33445a; color: #b6c6d8; border-radius: 6px; padding: 4px 9px; font-size: 11.5px; transition: .12s; display: flex; gap: 6px; align-items: center; }
+  .btn-skill:hover:not(:disabled) { background: #2b3a4d; border-color: #e8a33d; color: #fff; }
+  .btn-skill.sel { background: #4a3712; border-color: #e8a33d; color: #ffd58a; }
+  .btn-skill:disabled { opacity: .32; cursor: not-allowed; }
+  .btn-skill .cost { font-size: 10px; color: #6e7d8f; }
+  .btn-cancel { background: #3a1e1e; border: 1px solid #6b3030; color: #ff9a90; border-radius: 6px; padding: 4px 10px; font-size: 11.5px; }
+  .ordered { color: #e8a33d; font-size: 11.5px; font-weight: 600; }
+  .dead-tag { color: #6e7d8f; font-size: 12px; font-weight: 700; letter-spacing: 2px; }
+
+  #actionBanner {
+    position: fixed; left: 50%; top: 12%;
+    background: linear-gradient(180deg, #1d2530 0%, #141a22 100%);
+    border: 2px solid #e8a33d; color: #ffd58a;
+    padding: 12px 40px; border-radius: 10px;
+    font-size: 18px; font-weight: 700; letter-spacing: 2px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.6), 0 0 22px rgba(232,163,61,.3);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    transform: translateX(-50%) translateY(-8px);
+    z-index: 85; text-align: center; white-space: nowrap;
+  }
+  #actionBanner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #actionBanner small { display: block; font-size: 12px; color: #8b98a8; font-weight: 400; margin-top: 4px; letter-spacing: 1px; }
+
+  #overlay { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 100; }
+  #overlay .box { background: #161c24; border: 2px solid #e8a33d; border-radius: 14px; padding: 34px 60px; text-align: center; }
+  #overlay h2 { font-size: 28px; color: #e8a33d; margin-bottom: 18px; letter-spacing: 3px;}
+  #overlay button { padding: 9px 30px; border-radius: 8px; border: none; background: #e8a33d; color: #10141a; font-weight: 700; font-size: 14px; margin: 0 6px; }
+  #overlay button.menu { background: #4a627a; color: #e2eaf3; }
+  #toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: #2a1c1c; border: 1px solid #a8402f; color: #ffb3ab; padding: 8px 20px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 90; }
+  #toast.show { opacity: 1; }
+
+  #changelogBtn { margin-top: 14px; padding: 9px 22px; border-radius: 8px; border: 1px solid #4a627a;
+    background: #1c2530; color: #9fb4c9; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+  #changelogBtn:hover { color: #ffd58a; border-color: #e8a33d; }
+  #clOverlay { position: fixed; inset: 0; background: #000b; display: none; align-items: center;
+    justify-content: center; z-index: 120; }
+  #clOverlay.show { display: flex; }
+  #clOverlay .clbox { width: min(760px, 92vw); max-height: 86dvh; background: #141a22;
+    border: 2px solid #e8a33d; border-radius: 14px; display: flex; flex-direction: column;
+    overflow: hidden; box-shadow: 0 12px 48px rgba(0,0,0,.7); }
+  #clOverlay .clhead { padding: 16px 22px; border-bottom: 1px solid #2c3a4a; display: flex;
+    align-items: center; gap: 10px; }
+  #clOverlay .clhead h2 { font-size: 20px; color: #e8a33d; letter-spacing: 2px; margin-right: auto; }
+  #clOverlay .cltab { padding: 6px 16px; border-radius: 8px; border: 1px solid #37485c; background: #1c2530;
+    color: #9fb4c9; font-size: 13px; font-weight: 700; }
+  #clOverlay .cltab.active { background: #e8a33d; color: #14181f; border-color: #e8a33d; }
+  #clOverlay .clclose { padding: 6px 14px; border-radius: 8px; border: none; background: #4a627a;
+    color: #e2eaf3; font-weight: 700; font-size: 13px; }
+  #clOverlay .clbody { padding: 6px 22px 22px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .cl-ver { margin-top: 18px; padding: 8px 14px; background: linear-gradient(90deg,#1d2836,#141a22);
+    border-left: 4px solid #e8a33d; border-radius: 6px; }
+  .cl-ver .vt { font-size: 16px; font-weight: 800; color: #ffd58a; letter-spacing: 1px; }
+  .cl-ver .latest { display: inline-block; margin-left: 8px; font-size: 11px; color: #14181f;
+    background: #e8a33d; border-radius: 6px; padding: 1px 8px; vertical-align: middle; }
+  .cl-group { margin-top: 12px; }
+  .cl-group .gh { font-size: 13px; color: #6fd3c0; font-weight: 800; letter-spacing: 1px; margin-bottom: 4px; }
+  .cl-group ul { margin: 0; padding-left: 20px; }
+  .cl-group li { font-size: 13px; color: #cdd8e5; line-height: 1.7; margin: 3px 0; }
+  .cl-rule { margin-top: 14px; }
+  .cl-rule .rt { font-size: 14px; color: #e8a33d; font-weight: 800; margin-bottom: 3px; }
+  .cl-rule .rd { font-size: 13px; color: #cdd8e5; line-height: 1.75; }
+  @media (max-width: 560px){ #clOverlay .clbox { width: 96vw; max-height: 90dvh; } #clOverlay .clhead { flex-wrap: wrap; } }
+
+</style>
+</head>
+<body>
+
+<div id="modeScreen">
+  <h1>钢 铁 对 决 <small>ver 1.2.10 alpha</small></h1>
+  <p class="mode-sub">请 配 置 对 战 模 式</p>
+  <div class="mode-group">
+    <div class="mode-label">战场规模</div>
+    <div class="opts">
+      <button class="opt-btn active" data-dim="size" data-val="3">标准（每方 3 单位）</button>
+      <button class="opt-btn" data-dim="size" data-val="5">大战场（每方 5 单位）</button>
+    </div>
+  </div>
+  <div class="mode-group">
+    <div class="mode-label">阵营限制</div>
+    <div class="opts">
+      <button class="opt-btn active" data-dim="faction" data-val="free">不限阵营（自由混搭）</button>
+      <button class="opt-btn" data-dim="faction" data-val="lock">阵营模式（每方仅同一阵营）</button>
+    </div>
+  </div>
+  <div class="mode-group">
+    <div class="mode-label">对战方式</div>
+    <div class="opts">
+      <button class="opt-btn active" data-dim="opponent" data-val="human">双人对战（同屏轮流）</button>
+      <button class="opt-btn" data-dim="opponent" data-val="ai">AI 对战（玩家 2 由电脑操控）</button>
+    </div>
+  </div>
+  <div id="modePreset">当前配置：<b>普通模式</b>（标准 · 不限阵营 · 双人）</div>
+  <button id="toDraftBtn">进 入 选 人</button>
+  <button id="changelogBtn">查看更新日志</button>
+</div>
+
+<div id="draftScreen" style="display:none">
+  <h1>钢 铁 对 决</h1>
+  <p id="draftPrompt">玩家 1 请选择单位（选择顺序 = 站位顺序，靠前先站前排）</p>
+  <div id="draftSticky">
+    <div id="draftTopRow">
+      <div id="draftPicks"></div>
+      <button id="draftConfirm" disabled>确 认 阵 容</button>
+    </div>
+    <div id="draftFilters">
+      <div class="flt-row">
+        <span class="flt-label">重量</span>
+        <button class="flt-btn active" data-ddim="tier" data-dval="all">全部</button>
+        <button class="flt-btn" data-ddim="tier" data-dval="light">轻型</button>
+        <button class="flt-btn" data-ddim="tier" data-dval="medium">中型</button>
+        <button class="flt-btn" data-ddim="tier" data-dval="heavy">重型</button>
+      </div>
+      <div class="flt-row">
+        <span class="flt-label">类型</span>
+        <button class="flt-btn active" data-ddim="cat" data-dval="all">全部</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="tank">坦克</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="artillery">火炮</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="attacker">攻击机</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="bomber">轰炸机</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="td">坦克歼击车</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="aa">防空炮</button>
+        <button class="flt-btn" data-ddim="cat" data-dval="fighter">战斗机</button>
+      </div>
+      <div class="flt-row">
+        <span class="flt-label">国别</span>
+        <button class="flt-btn active" data-ddim="nation" data-dval="all">全部</button>
+        <button class="flt-btn" data-ddim="nation" data-dval="german">德抑智</button>
+        <button class="flt-btn" data-ddim="nation" data-dval="soviet">毛熊</button>
+        <button class="flt-btn" data-ddim="nation" data-dval="american">漂亮国</button>
+        <button class="flt-btn" data-ddim="nation" data-dval="british">带嘤</button>
+        <button class="flt-btn" data-ddim="nation" data-dval="japanese">小日子</button>
+      </div>
+      <div class="flt-row">
+        <span class="flt-label">巨兽</span>
+        <button class="flt-btn active" data-ddim="beast" data-dval="all">全部</button>
+        <button class="flt-btn" data-ddim="beast" data-dval="yes">仅战争巨兽</button>
+        <button class="flt-btn" data-ddim="beast" data-dval="no">排除战争巨兽</button>
+      </div>
+      <div class="flt-hint">重量 / 类型 / 国别可多选：同一维度内为「或」，不同维度之间为「且」；巨兽维度单选。点击顶部已选位置可交换站位或移位。</div>
+    </div>
+  </div>
+  <div id="draftPool"></div>
+</div>
+
+<div id="gameScreen">
+  <div id="topbar">
+    <span id="roundLabel">第 1 回合</span>
+    <span id="turnLabel" class="p0">玩家 1 行动阶段</span>
+    <span class="spacer"></span>
+    <button id="endTurnBtn">结束回合</button>
+  </div>
+  <div id="mainArea">
+    <div class="side p0" id="side0"></div>
+    <div id="logPanel">
+      <div id="logTitle">作 战 日 志</div>
+      <div id="logBody"></div>
+    </div>
+    <div class="side p1" id="side1"></div>
+  </div>
+</div>
+
+<div id="actionBanner"></div>
+<div id="overlay">
+  <div class="box">
+    <h2 id="overlayText"></h2>
+    <button id="restartBtn">重新开始</button>
+    <button id="menuBtn" class="menu">返回主菜单</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="clOverlay">
+  <div class="clbox">
+    <div class="clhead">
+      <h2>更新日志</h2>
+      <button class="cltab active" data-cl="log">更新日志</button>
+      <button class="cltab" data-cl="core">核心机制</button>
+      <button class="clclose" id="clClose">关闭</button>
+    </div>
+    <div class="clbody" id="clBody"></div>
+  </div>
+</div>
+
+
+<script>
+/* =========================================================
+   常量
+   ========================================================= */
+const TYPENAME = { light: '轻型', medium: '中型', heavy: '重型' };
+const NATIONNAME = { german: '德抑智', soviet: '毛熊', american: '漂亮国', british: '带嘤', japanese: '小日子' };
+const CATNAME = { tank:'坦克', artillery:'火炮', attacker:'攻击机', bomber:'轰炸机', td:'坦克歼击车', aa:'防空炮', fighter:'战斗机' };
+
+const NON_SPLASH_SKILLS = new Set([
+  'empireSunset','barrage',
+  'vigilance','beyondIntercept','combatBox','guerrilla','closeBombard',
+  'emergencyShot','screamDeath','shockBombard','pantherHunt','mustKill',
+  'aaPatrol','aaEmergency','zsuspecial',
+  /* 1.2.4 */
+  'groundStrafe','energyHunt','skyNova',
+  /* 1.2.5 */
+  'heavyAssault',
+  /* 1.2.7 */
+  'royalCharge','armedAmbush','lastSamurai'
+]);
+
+/* v1.2.10：AOE = 「对多目标发动的技能」。仅用于【光电干扰场】的判定：
+   单目标主动攻击才会被随机改向，多目标技能不受影响。 */
+const AOE_SKILLS = new Set([
+  'suppression','fatherHammer','flameLizard','deterBombard','doomWeapon',
+  'purifyingFire','bunkerKiller','metalStorm','kvRocket','ragnarok','terriblePeace'
+]);
+
+const SKILLS = {
+  empireSunset:   { name:'帝国落日', ap:2, cp:5, target:'auto', desc:'对站位最靠前的敌方单位进行一次150%倍率攻击。若将其消灭，对站位在它后方的存活敌方单位进行一次100%威力攻击，均为非溅射。' },
+  freedomCall:    { name:'自由在召唤', ap:2, cp:5, target:'self', desc:'使所有友方漂亮国单位获得+15装甲，+20HP和所有技能的AP和CP消耗-1，持续1回合。释放技能后，被动技的时间计数额外减小1。' },
+  heavyKill:      { name:'重炮灭杀', ap:2, cp:4, target:'enemyGround', desc:'对一个敌方地面单位发动150%威力主动攻击（溅射），然后永久降低自身火力10点（本局内有效）。' },
+  barrage:        { name:'火力倾泻', ap:1, cp:4, target:'enemy', desc:'获得10点临时火力，对一个敌方单位发动100%倍率攻击。攻击前，消耗所有剩余AP，每消耗1点，本次攻击倍率+10%。' },
+  ambush:         { name:'隐匿埋伏', ap:1, cp:2, target:'self',  desc:'清除自身所有【标记】，获得【隐匿 I】；若已具有【隐匿 I】，改为获得【隐匿 II】。【隐匿 I】：受到伤害 -10%；【隐匿 II】：受到伤害 -10%，免疫【标记】，当敌方广域技能还有其他目标时不会被选中。主动攻击后完全移除。' },
+  guerrilla:      { name:'游击侦查', ap:1, cp:3, target:'enemy', desc:'对敌方角色进行一次100%威力攻击，并赋予【标记】。（非溅射）' },
+  closeBombard:   { name:'近距炮击', ap:2, cp:0, target:'enemy', desc:'进行一次100%威力攻击。（非溅射）' },
+  holdFast:       { name:'严防死守', ap:0, cp:3, target:'self',  desc:'获得+20装甲，持续到下个友方回合开始。' },
+  vigilance:      { name:'防卫警戒', ap:2, cp:3, target:'self',  desc:'对第一个发动攻击的敌方单位进行一次75%威力反击（无视站位），本回合敌方行动阶段有效。（非溅射）' },
+  suppression:    { name:'火力覆盖', ap:2, cp:4, target:'all',   desc:'对站位最靠前的3个敌方单位各进行一次50%威力攻击，然后使其火力 -10（每成员），持续2回合。' },
+  emergencyShot:  { name:'应急直射', ap:1, cp:2, target:'auto',  desc:'对站位最前的敌方单位进行一次75%威力攻击。（非溅射）' },
+  scout:          { name:'索敌',     ap:1, cp:3, target:'enemy', desc:'标记目标；在下一个友方回合，其受到的伤害+20。' },
+  diveBomb:       { name:'俯冲轰炸', ap:1, cp:2, target:'enemy', desc:'对敌方目标发动100%威力攻击，下个敌方回合中其火力-10。' },
+  deterBombard:   { name:'威慑轰炸', ap:2, cp:4, target:'auto',  desc:'75%倍率攻击站位最前的2个敌方单位，使其火力-15，持续1回合。' },
+  strategicCruise:{ name:'战略巡航', ap:2, cp:3, target:'self',  desc:'装甲+10，对所有向本单位发动攻击的单位发动50%倍率后手反击，持续1回合。' },
+  screamDeath:    { name:'尖啸死神', ap:3, cp:4, target:'enemy', desc:'进行一次100%威力非溅射攻击，并眩晕目标一回合。' },
+  fatherHammer:   { name:'慈父铁锤', ap:3, cp:6, target:'auto',  desc:'对站位最靠前的3个被【标记】的敌方地面单位各发动一次125%威力攻击。' },
+  shockBombard:   { name:'震慑炮击', ap:2, cp:1, target:'enemy', desc:'进行一次75%威力攻击，使其装甲-10、火力-10，持续2回合（可叠加）。（非溅射）' },
+  tacticalDefense:{ name:'战术防卫', ap:3, cp:4, target:'self',  desc:'获得+25装甲持续1回合；下个敌方回合中所有敌方单位的攻击目标强制变为自己。' },
+  armorTorrent:   { name:'装甲洪流', ap:2, cp:4, target:'self',  desc:'回复25点HP，获得+15火力（每成员）和+15护甲，持续2回合。' },
+  blitzPioneer:   { name:'闪击先驱', ap:4, cp:3, target:'auto',  desc:'所有敌方单位获得【标记】和-10装甲，持续1回合。此标记为短标记。' },
+  highSearch:     { name:'高空搜寻', ap:1, cp:3, target:'self',  desc:'获得+10装甲和+10火力，持续1回合。下回合本单位释放技能的AP花费为0，CP花费-2。' },
+  flameLizard:    { name:'喷火巨蜥', ap:2, cp:3, target:'auto',  desc:'对站位最靠前的两个敌方进行100%威力攻击（标记则125%）。若只有一个目标，再攻击它一次。' },
+  doomWeapon:     { name:'末日兵器', ap:3, cp:8, target:'auto',  desc:'若场上仅有本单位一个友方单位，花费为0。对站位最靠前的3个敌方单位进行一次125%倍率攻击，然后获得-40火力，持续2回合。' },
+  blackDeath:     { name:'黑死神',   ap:2, cp:3, target:'enemy', desc:'对一个敌方单位进行85%威力攻击。移除其所有增益。敌方CP恢复-1，持续2回合。' },
+  ourMotherland:  { name:'我们的祖国', ap:2, cp:4, target:'self', desc:'使所有友方毛熊单位获得+10火力、+10装甲、恢复15HP，持续2回合，可叠加（火力加成不乘成员数）。' },
+  pantherHunt:    { name:'豹的狩猎', ap:2, cp:3, target:'front3Ground', desc:'对敌方前 3 个地面单位中的 1 个（可自选）发动100%倍率攻击，每有一层【隐匿】，倍率额外增加50%。（非溅射）' },
+  highSpeedBomb:  { name:'高速轰炸', ap:1, cp:3, target:'enemy', desc:'对一个敌方单位发动120%威力攻击，使用后本技能威力永久-20%（下限60%，本局有效）。' },
+  purifyingFire:  { name:'涤罪圣火', ap:3, cp:6, target:'front3',desc:'对站位最靠前的3个敌人发动一次75%威力攻击，给予【燃烧 II】：回合结束时受到 10×层数 伤害，层数每回合-1，为0移除。' },
+  quakeFourSeas:    { name:'威震八荒',   ap:1, cp:1, target:'self',  desc:'每有一个敌方单位，CP消耗+1。自身恢复10HP。所有敌方单位获得-5火力、-5装甲，将其减少的数值累加到自身，持续2回合。' },
+  annihilateSnipe:  { name:'歼灭狙击',   ap:2, cp:3, target:'auto',  desc:'对一个随机被【标记】的敌方单位发动125%威力攻击。场上不存在被【标记】的目标时仍可释放，执行时直接打空。' },
+  breakAssault:     { name:'破阵强击',   ap:2, cp:0, target:'auto',  desc:'对最前方敌方单位发动75%威力攻击，使其-10火力、-5装甲，持续2回合。' },
+  apocalypse:       { name:'炮平四海',   ap:2, cp:4, target:'auto',  desc:'对最前方敌方单位发动175%威力攻击，眩晕自身一回合。' },
+  beyondIntercept:  { name:'超视距截击', ap:3, cp:6, target:'self',  desc:'下个敌方回合，对每个行动的敌方单位进行125%倍率警戒反击（不暴击，非溅射）。先后手按站位编号，靠前先手，相同则本单位先手。' },
+  mustKill:         { name:'必杀弹',     ap:3, cp:3, target:'enemy', desc:'对一个敌方单位进行一次125%倍率攻击。（非溅射）' },
+  aaPatrol:         { name:'防空哨戒', ap:2, cp:3, target:'self',  desc:'下一回合内，每当有敌方空中单位发动攻击，对其进行一次100%倍率后手警戒反击（非溅射，每名攻击者一次）。' },
+  aaBarrage:        { name:'对空弹幕', ap:2, cp:0, target:'enemyAir', desc:'对一个敌方空中单位发动100%倍率溅射攻击。' },
+  aaEmergency:      { name:'应急平射', ap:2, cp:0, target:'auto',  desc:'对最前方的敌方地面单位发动75%威力非溅射攻击，本次攻击前自身火力临时-10。' },
+  zsuspecial:       { name:'天启已至', ap:3, cp:4, target:'auto',  desc:'对最前方的敌方地面单位发动125%威力攻击，攻击前使其护甲临时-10。若其为轻型或中型，再发动一次同样的125%威力攻击。' },
+
+  /* 1.2.4 通用新技能 */
+  scoutZone:      { name:'区域侦查', ap:1, cp:3, target:'enemy',      desc:'标记一个敌方单位及它身后的一个敌方单位。' },
+  groundStrafe:   { name:'对地扫射', ap:1, cp:0, target:'enemyGround',desc:'对一个敌方地面单位发动75%威力非溅射攻击。' },
+  energyHunt:     { name:'能量猎杀', ap:3, cp:4, target:'enemyAir',   desc:'对一个敌方空中单位发动两次75%威力非溅射攻击（同一目标）。' },
+  /* 1.2.4 新单位专属 */
+  britishWings:   { name:'不列颠之翼', ap:2, cp:4, target:'self',     desc:'下个敌方回合，第一个行动的敌方空军行动失效，并对其造成75%倍率警戒攻击（非溅射）。仅触发一次。' },
+  shatterBarrage: { name:'粉碎弹幕', ap:2, cp:4, target:'enemyAir',   desc:'对一个敌方空中单位发动150%威力溅射攻击。若目标为【重型】空军，本次攻击火力临时+20。' },
+  skyNova:        { name:'天空新星', ap:2, cp:4, target:'enemy',   desc:'对一个敌方单位进行一次100%威力非溅射攻击。奇数回合倍率+40%，偶数回合AP花费-2。' },
+  allForOne:      { name:'我为人人', ap:2, cp:5, target:'self',       desc:'获得+10临时火力（回合结束失效）+15HP；本回合对发动攻击的敌方单位进行125%威力警戒反击（非溅射），最多触发2次（同一目标只能触发一次）。' },
+
+  /* 1.2.5 新单位专属 */
+  metalStorm:     { name:'金属风暴', ap:3, cp:5, target:'auto',       desc:'对站位最靠前的两个敌方空军单位各发动一次100%威力攻击（溅射）。' },
+  sovietSky:      { name:'祖国的天空', ap:2, cp:4, target:'self',     desc:'所有友方毛熊空中单位（含自身）获得+15火力（不乘成员数）和+10装甲，持续2回合。' },
+  unionSpear:     { name:'联盟之矛', ap:3, cp:2, target:'auto',       desc:'获得10点临时火力（不乘成员数）；对站位最靠前的地面单位发动一次120%威力攻击（溅射）；本局此技能的CP花费永久+1。' },
+  heavyAssault:   { name:'重装突袭', ap:3, cp:4, target:'auto',       desc:'对最前方的敌方单位进行一次110%倍率主动攻击（非溅射）。本局此技能的AP与CP花费永久-1（下限0）。' },
+
+  /* ===== 1.2.6 新单位专属技能 ===== */
+  armedTest:    { name:'武装测试', ap:2, cp:3, target:'self',   desc:'获得+15装甲和+10火力，持续2回合。' },
+  veteranCore:  { name:'老牌中坚', ap:2, cp:7, target:'self',   desc:'清除自身所有负面效果，获得20点装甲，持续2回合。每有一个友方单位，CP花费-1。' },
+  bunkerKiller: { name:'碉堡杀手', ap:3, cp:5, target:'auto',   desc:'对前2个敌方单位发动120%威力溅射攻击，然后眩晕自身一回合。' },
+  /* ===== 1.2.7 新单位专属技能 ===== */
+  stealthRaid:   { name:'隐身突袭', ap:2, cp:4, target:'enemyGround', desc:'对一个敌方地面单位发动一次140%威力溅射攻击。若将其消灭，获得 1 点 AP。' },
+  deathScythe:   { name:'死神巨镰', ap:2, cp:4, target:'enemyAir',    desc:'对一个敌方空中单位发动一次140%威力溅射攻击。若将其消灭，恢复 1 点 CP。' },
+  nightIntercept:{ name:'夜战拦截', ap:2, cp:2, target:'enemyBA',     desc:'对一个敌方轰炸机或攻击机发动一次125%倍率溅射攻击。' },
+  royalCharge:   { name:'皇家铁骑', ap:1, cp:3, target:'front2Enemy', desc:'对最靠前的两个敌方单位中的1个发动一次100%威力攻击，本次攻击前临时增加 20 点火力。' },
+  armedAmbush:   { name:'武装奇袭', ap:2, cp:1, target:'auto',        desc:'对站位第三靠前的敌方地面单位发动一次100%倍率非溅射攻击（若敌方单位数<3则直接打空）。' },
+  lastSamurai:   { name:'最后的武士', ap:2, cp:1, target:'auto',      desc:'对最前方的敌方地面单位发动一次100%威力非溅射攻击。若其装甲≥50，改为造成一次50%威力、无视装甲的非溅射攻击。' },
+  aaSnipeRocket: { name:'对空狙击·火箭', ap:2, cp:4, target:'markedAir', desc:'对一个被【标记】的敌方空军发动一次150%威力溅射攻击。' },
+  ammoLoad:      { name:'弹药装填', ap:0, cp:2, target:'self',        desc:'获得【预装填】状态，持续1回合。【预装填】：主动攻击时倍率临时+50%，主动攻击后清除。' },
+  ragnarok:      { name:'诸神黄昏', ap:3, cp:5, target:'front2Air',   desc:'需要【预装填】。对最靠前的两个敌方空军各发动一次150%威力溅射攻击；若目标中包含重型，本次攻击临时+15火力。' },
+  fuelLoad:      { name:'燃料装填', ap:2, cp:4, target:'self',        desc:'本回合【要地防空】的威力提升75%。本技能仅奇数回合可用。' },
+  /* ===== 1.2.8 新技能 ===== */
+  blitzAssault:    { name:'闪电突袭', ap:3, cp:5, target:'auto',         desc:'对站位最靠前的被【标记】敌方地面单位发动白刃战。场上不存在被【标记】的目标时仍可释放，执行时直接打空。' },
+  mammothTrample:  { name:'巨兽践踏', ap:2, cp:3, target:'auto',         desc:'对前方的敌方地面单位发动一次75%溅射攻击；若该敌方为坦克，倍率增加至150%。' },
+  kvMain:          { name:'主炮开火', ap:2, cp:2, target:'front2Ground', desc:'对最前方2个地面单位中的1个发动一次125%倍率溅射攻击。本次攻击必定不暴击，且有40%概率降为75%。' },
+  kvSec:           { name:'副炮开火', ap:2, cp:1, target:'auto',         desc:'对最前方的敌方单位发动一次75%威力溅射攻击；若有友方T-34-85，此次攻击倍率升为100%。' },
+  kvRocket:        { name:'火箭炮开火', ap:2, cp:4, target:'all',        desc:'对最前方的3个敌方单位发动一次75%威力溅射攻击，然后自身火力降低10，持续1回合。' },
+  kvinKick:        { name:'雷霆飞踢', ap:3, cp:6, target:'front2Enemy',  desc:'对最前方2个敌方单位中的1个发动白刃战。' },
+  terriblePeace:   { name:'恐怖和平', ap:3, cp:5, target:'auto',         desc:'对前3个敌方地面单位发动一次50%威力溅射攻击，将它们【眩晕】，持续1回合。' },
+  quakeHeaven:     { name:'震天动地', ap:3, cp:5, target:'front2Ground', desc:'对最前方2个敌方地面单位中的1个发动一次125%威力溅射攻击（本次攻击暴击率 +40%），然后眩晕自身1回合。' },
+  loftyRidge:      { name:'崇山峻岭', ap:2, cp:4, target:'self',         desc:'下个敌方回合中，对攻击本单位及站位编号小于本单位的第一个存活友方单位的敌方单位发动110%威力非溅射警戒攻击，限3次。' },
+  /* ===== 1.2.9 新技能 ===== */
+  rocketA176:   { name:'火箭推进 甲', ap:1, cp:2, target:'auto', desc:'赋予最前方的敌方单位【骑脸】，并对其发动一次 50% 威力特殊攻击（不计为主动攻击）。【骑脸】：BZ-176 攻击该单位时倍率 +25%。' },
+  rocketB176:   { name:'火箭推进 乙', ap:0, cp:3, target:'self', desc:'获得【超高速】：装甲 +15。' },
+  heavyShot176: { name:'重炮射击', ap:2, cp:0, target:'auto', desc:'对最前方的敌方单位发动一次 75% 威力溅射主动攻击。' },
+  barrage176:   { name:'火力倾泻', ap:2, cp:3, target:'auto', desc:'对最前方的敌方单位发动等同于【待发弹】层数的 75% 威力溅射攻击，并消耗全部【待发弹】。' },
+  bigLuck176:   { name:'大运来咯！', ap:3, cp:6, target:'auto', desc:'需要【超高速】。对最前方的敌方地面单位发动白刃战，每轮消耗 1 层【待发弹】，重复直到【待发弹】耗尽或本单位阵亡。' },
+  answerShot:   { name:'做出回答！', ap:2, cp:4, target:'enemy', desc:'赋予一个敌方单位【回答】。带【回答】的单位攻击其他单位时倍率 -50%；本单位攻击不带【回答】的单位时同样 -50%，持续 2 回合。' },
+  teslaFast:    { name:'高速机动', ap:0, cp:2, target:'self', desc:'获得 15 点装甲，持续 1 回合。' },
+  teslaBurst:   { name:'电流绽放', ap:2, cp:0, target:'auto', desc:'对最前方的敌方单位发动 75% 威力溅射攻击。' },
+  ironCurtain:  { name:'铁幕系统', ap:0, cp:6, target:'self', desc:'获得 1000000007 点装甲，持续 2 回合，每局仅能使用一次。' },
+  teslaOverload:{ name:'磁能过载', ap:1, cp:3, target:'self', desc:'进入【过载】（持续 2 回合）：【电流绽放】倍率变为 100%，【电流联锁】倍率变为 50%。' },
+  sneakStrike:  { name:'偷袭 不讲武德', ap:3, cp:4, target:'frontOrBack', desc:'对最前方或最后方的敌方单位发动白刃战。' },
+  /* ===== v1.2.10 新技能 ===== */
+  beastImpactE100:{ name:'巨兽冲击', ap:2, cp:4, target:'auto', desc:'对最前方的敌方单位发动一次 115% 倍率攻击，有 50% 概率将其【眩晕】1 回合。' },
+  doomEarth:      { name:'毁天灭地', ap:3, cp:5, target:'measured', desc:'由玩家点选一个具有【已测距】的敌方目标（可自选，不必打最前方），发动一次 100% 倍率攻击，重复直到目标阵亡或【待发弹】耗尽。每段都会触发一次【狂暴装填】。' },
+  cockroach:      { name:'蟑螂',     ap:2, cp:3, target:'front3Ground', desc:'对敌方前 3 个地面单位中的 1 个（可自选）发动一次 100% 威力攻击，每有一层【隐匿】倍率额外 +10%；随后获得 +15 装甲 1 回合，并恢复 10 HP。' },
+  chaosElbow:     { name:'混乱肘击', ap:3, cp:4, target:'auto', desc:'重新随机排列所有敌方单位的站位与站位编号（含已阵亡单位），然后对最前方的敌方存活地面单位发动一次 50% 威力特殊攻击（不计为主动攻击）。' },
+  jammer88:       { name:'光电干扰场', ap:3, cp:4, target:'self', desc:'下个敌方回合，敌方所有单目标主动攻击的指向目标变为随机目标（目标池为全场所有存活单位，可能打到自己人）。对多目标（AOE）技能无效。' },
+};
+
+const PASSIVES = {
+  ju87d:  '俯冲轰炸机：具有额外的 15% 暴击率。',
+  ju87g:  '航炮攻击机：发动攻击前，临时减小对方20点装甲，攻击结束后立即回复。',
+  is2:    '胜利旗帜：友方毛熊单位主动攻击前，使其获得 +10 火力（持续1回合，乘成员数），每回合最多触发1次。',
+  b4:     '集群之力：若自身前方的友方单位数 ≥ 2，火力 +10。',
+  maus:   '超重装：受到的伤害在全部结算结束后固定 -5。',
+  t70:    '近卫骑士：若成员数 ≤ 1，装甲 +15。',
+  t3485:  '中流砥柱：回合开始时，若友方毛熊单位数 ≥ 2，使自身获得 +10 装甲（1回合）。',
+  tiger2:   '最终兵器：血量降至原有的50%及以下时，获得+10护甲和+15火力。',
+  m4a4:     '流水线生产：每3回合，若可能，恢复等同于1成员数的血量。',
+  t28gmc:   '正面之盾：与地面单位交战时，具有+15护甲。',
+  ad4:      '炸弹卡车：使用技能后，若AP=0，立刻获得1点AP。',
+  me264:  '跨洋轰炸：主动攻击时，若攻击范围包括敌方最后站位单位，恢复 1 CP。',
+  il2m3:  '面包与空气：每 2 回合，若血量不满，回复 10 HP；若回复生效，获得 +10 装甲（2回合）。',
+  pz1c:   null,
+  panther:null,
+  tu2sh:  null,
+  ar234b: ['错位优势：受到攻击时，若攻击者与本单位站位不同，获得 10 点临时装甲（结算该次伤害后立刻移除）。', '青色闪电：攻击地面目标后，每有一个德抑智单位（不含自己），恢复 1 点 CP（每次攻击最多 3 点）。'],
+  b29a:   '战斗箱单元：受到主动攻击（警戒不算）时，对攻击者造成等同于装甲值 50% 的伤害（非溅射），然后自身装甲永久 -5。',
+  is3:    '反射装甲：受到攻击时对攻击者反伤 min(潜在伤害×当前装甲/(2×攻击者装甲),75)（非溅射），视为警戒反击（不暴击），自身装甲永久 -5。',
+  obj704: ['重装集群：每有一个友方重型单位，+5火力 +5护甲（永久）。', '反射装甲：受到攻击时对攻击者反伤 min(潜在伤害×当前装甲/(2×攻击者装甲),75)（非溅射），视为警戒反击（不暴击），自身装甲永久 -5。'],
+  tu4d500:'战斗箱单元：受到主动攻击（警戒不算）时，对攻击者造成等同于装甲值 50% 的伤害（非溅射），然后自身装甲永久 -5。',
+  zsu572: '手动瞄准：主动攻击空中目标（警戒攻击不算）时，火力临时-10；主动攻击地面目标时，火力临时+10。',
+  /* 1.2.4 新被动 */
+  spitfire:'梅林的庇佑：受空军或防空炮主动攻击时，若本单位当前AP严格大于攻击者发动本次攻击前的AP，装甲临时增加 998244353。',
+  me262:   '火箭助推：无论站位如何总是首先行动；免疫【战斗箱单元】。',
+  p51h5:   '超越极限：受空中单位主动攻击时，获得15点临时装甲；若此时装甲大于对方，再获得15点临时装甲。',
+  is4:     '联盟坚盾：站位编号在本单位之后的友方毛熊单位具有+10装甲。',
+  /* 1.2.5 新被动 */
+  flakpz4:'伴随防空：前方每有一个友方德抑智单位，具有+5火力（不乘成员数）和+5装甲。',
+  la7:    '王牌座驾：与战斗机交战（攻击/被攻击）时，具有+10火力（不乘成员数）和+10装甲。',
+  yer2:   '远程轰炸机：攻击站位编号 >=2 的单位时，具有+10火力（不乘成员数）。',
+  m26:    '补给路线：每回合额外回复 1 AP。',
+  /* 1.2.6 新被动 */
+  t34:'APCR：攻击时，若目标【装甲】>70，使其装甲临时 -10。',
+  katyusha: ['多管火箭炮：无【校射】时威力 -50%；攻击时对目标前后各一站位发动 15% 威力特殊攻击（不触发警戒）。', '炮兵校射：攻击前若上回合未攻击，获得【校射】并火力 +15（1回合）。', '区域覆盖：【火力覆盖】CP 消耗降为 4、倍率提升至 75%（仅本单位）。'],
+  crusader: ['王室护卫：受多段伤害时只接受前两段。', '防破片隔板：受溅射伤害按非溅射伤害结算（多成员截断）。'],
+  churchill:'攻城坦克：攻击地面目标时 +15 火力；不使用坦克通用技能组，改用火炮通用技能组（隐匿埋伏/火力覆盖/应急直射）。',
+  /* 1.2.7 新被动 */
+  ho229: ['隐身轰炸机：主动攻击不触发任何形式的警戒攻击（反射装甲除外）。', '战斗轰炸机：在部分判定中视为战斗机（如 La-7 王牌座驾），使用战斗机部分技能组。'],
+  p61b: ['夜间战斗机：偶数回合所有技能倍率 +25%，奇数回合所有技能倍率 -25%。', '战斗箱单元：受主动攻击时对攻击者造成等同装甲 50% 伤害（非溅射），自身装甲永久 -5。'],
+  p61: ['夜间战斗机：偶数回合所有技能倍率 +25%，奇数回合所有技能倍率 -25%。', '战斗箱单元：受主动攻击时对攻击者造成等同装甲 50% 伤害（非溅射），自身装甲永久 -5。'],
+  conq:'厚积薄发：回合开始时，获得等同于前两回合造成伤害总量 50% 的攻击力，持续1回合（第0/第-1回合记为0；按实际造成的伤害计）。',
+  t44:'新生代：开局时一次性获得等同于所有友方毛熊单位攻击力总和与防御力总和 10% 的加成（+火力/+装甲，不乘成员数），持续一整局且不受移除增益效果（如【黑死神】）影响，结算时不含自身。',
+  leind:'对空火箭：本单位技能组仅能对空，不使用防空炮通用技能组。',
+  me163: ['火箭截击机：主动攻击后，【眩晕】自身一回合。', '要地防空：友方回合结束时，若本回合未主动攻击，对最靠前的敌方空军发动一次75%威力非溅射特殊攻击（不触发反伤与警戒）。'],
+  go5:'失落的巨兽：本单位不提供 CP 回复；若没有友方小日子单位，具有 +20 威力。',
+  /* 1.2.8 新被动 */
+  warBeast:'战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。',
+  supermaus: ['战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。', '超重装+：所有友方德抑智单位受到伤害时，-5 受到的伤害（下限0，在过完护甲后结算）。'],
+  kv6fm: ['战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。', '亿万炮塔，亿万荣光：本单位不使用通用技能；释放技能后，被释放的技能在接下来的3个友方回合内无法被使用。', '无需转向，直指柏林：在白刃战中，本单位具有 +15 装甲。'],
+  b36: ['战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。', '战斗箱单元：受到主动攻击（警戒不算）时，对攻击者造成等同于装甲值 50% 的伤害（非溅射），然后自身装甲永久 -5。', '空中指挥所：友方漂亮国单位在奇数回合攻击空军时 +10% 倍率、攻击陆军时 -10% 倍率，偶数回合反之。'],
+  fv430: ['战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。', '重炮坦克：本单位的暴击伤害倍率为 200%。', 'HESH：攻击目标时，若本单位的火力 ≥ 目标装甲×1.5，则本次攻击倍率 +25%。'],
+  shi10: ['战争巨兽：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上战争巨兽。', '不动如山：若上回合没有主动攻击（警戒不算），获得 +10HP 并 +10 装甲，持续1回合。'],
+  /* 1.2.9 新被动 */
+  teamAce: '战狠：不接受任何来自友方的增益效果（含治疗与光环类加成）。',
+  chrono: '超时空战士：不接受任何外界给予的负面效果与减益（含【标记】【燃烧】【易伤】【破阵】【闪击】【震慑】【骑脸】【回答】与眩晕、麻痹、降火力、降装甲等）。',
+  bz176: ['战狠：不接受任何来自友方的增益效果（含治疗与光环类加成）。', '超时空战士：不接受任何外界给予的负面效果与减益（含【标记】【燃烧】【易伤】【破阵】【闪击】【震慑】【骑脸】【回答】与眩晕、麻痹、降火力、降装甲等）。', 'HESH：攻击目标时，若本单位的火力 ≥ 目标装甲×1.5，则本次攻击倍率 +25%。', '自动装弹机：开局携带 2 层【待发弹】（中立效果）；每次主动攻击消耗 1 层，层数归零时【眩晕】自身 2 回合，随后补满【待发弹】。'],
+  type79: ['战狠：不接受任何来自友方的增益效果（含治疗与光环类加成）。', '超时空战士：不接受任何外界给予的负面效果与减益（含【标记】【燃烧】【易伤】【破阵】【闪击】【震慑】【骑脸】【回答】与眩晕、麻痹、降火力、降装甲等）。', 'APFSDS：若目标装甲 ≥ 70，本次攻击改为无视装甲，且倍率 -25%。', '复合装甲：受击时，攻击方只能按自身基础火力结算，火力增益对其无效。'],
+  tesla: ['电流联锁：本单位发动主动攻击后，对站位编号为目标站位 +1 的敌方单位追加一次 25% 威力特殊攻击（不触发警戒）。', 'EMP：受到本单位伤害的单位获得 1 层【麻痹】；累计 3 层时清除全部【麻痹】并【眩晕】1 回合。已处于【眩晕】的单位免疫【麻痹】。'],
+  dding: ['丛林战：开局即具有【隐匿 I】。'],
+  /* ===== v1.2.10 新被动 ===== */
+  e100: ['光学测距仪：友方回合开始时，赋予所有敌方单位【测距中】；敌方回合结束后逐单位判定——若该单位在本回合没有行动，获得【已测距】，否则清除其【测距中】/【已测距】。', '光学瞄准镜：攻击带有【已测距】的单位时，倍率 +25%。', 'E家人-1：每有一个友方「E 系列」单位（E 100 / E 100 WT / E 50 / E 25，含自身），具有 +5 装甲。'],
+  e100wt: ['武器运载车：本单位受到的伤害 +10%（该 10% 计入攻击倍率）。', '光学测距仪 / 光学瞄准镜：同 E 100。', 'E家人-1：每有一个友方「E 系列」单位（含自身），具有 +5 火力。', '待发弹（中立效果）：开局携带 6 层，每次主动攻击消耗 1 层；耗尽时【眩晕】自身 3 回合，随后补满。', '狂暴装填：攻击时倍率 +10%×(6−本段攻击消耗前的【待发弹】层数)。'],
+  e25: ['E家人-2：每有一个友方「E 系列」单位（含自身），具有 +5 火力。', '超轻型车体：每次回合开始时（无论敌我）获得【隐匿 I】；已有【隐匿】时不叠加。'],
+  e50: ['E家人-1：每有一个友方「E 系列」单位（含自身），具有 +5 装甲。', '重型中坦：受到的伤害 -10%。'],
+  ju88g: ['万能博士：友方每存在一种单位类型（坦克 / 战斗机 / 攻击机 / 轰炸机 / 火炮 / 防空炮 / 坦克歼击车），具有 +5 火力和 +5 装甲（不乘成员数，含自身）。'],
+};
+
+const UNIT_TEMPLATES = {
+  ju87d: {
+    name:'Ju 87D 斯图卡', nation:'german', category:'attacker', type:'light',
+    hp:30, fp:37, armor:35, members:3, ap:4, variant:'D',
+    skills:['scout','diveBomb','screamDeath']
+  },
+  ju87g: {
+    name:'Ju 87G 斯图卡', nation:'german', category:'attacker', type:'light',
+    hp:30, fp:37, armor:35, members:3, ap:4, variant:'G',
+    skills:['scout','diveBomb','mustKill']
+  },
+  is2: {
+    name:'IS-2M', nation:'soviet', category:'tank', type:'heavy',
+    hp:110, fp:90, armor:65, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','ourMotherland']
+  },
+  b4: {
+    name:'B-4', nation:'soviet', category:'artillery', type:'heavy',
+    hp:75, fp:110, armor:40, members:1, ap:3,
+    skills:['ambush','suppression','emergencyShot','fatherHammer']
+  },
+  maus: {
+    name:'Panzer VIII Maus', nation:'german', category:'tank', type:'heavy',
+    hp:140, fp:80, armor:90, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','shockBombard'], noCP:true
+  },
+  t70: {
+    name:'T-50', nation:'soviet', category:'tank', type:'light',
+    hp:40, fp:25, armor:55, members:3, ap:5,
+    skills:['ambush','guerrilla','closeBombard','tacticalDefense']
+  },
+  pz1c: {
+    name:'Panzer I C', nation:'german', category:'tank', type:'light',
+    hp:35, fp:30, armor:25, members:3, ap:6,
+    skills:['ambush','guerrilla','closeBombard','blitzPioneer','blitzAssault']
+  },
+  t3485: {
+    name:'T-34-85', nation:'soviet', category:'tank', type:'medium',
+    hp:52, fp:45, armor:45, members:2, ap:4,
+    skills:['ambush','guerrilla','closeBombard','armorTorrent']
+  },
+  tu2sh: {
+    name:'Tu-2Sh', nation:'soviet', category:'attacker', type:'heavy',
+    hp:95, fp:105, armor:50, members:1, ap:3,
+    skills:['scout','diveBomb','highSearch','flameLizard']
+  },
+  me264: {
+    name:'Me 264', nation:'german', category:'bomber', type:'heavy',
+    hp:110, fp:80, armor:70, members:1, ap:3,
+    skills:['deterBombard','strategicCruise','doomWeapon']
+  },
+  il2m3: {
+    name:'IL-2M3', nation:'soviet', category:'attacker', type:'light',
+    hp:37, fp:27, armor:48, members:3, ap:4,
+    skills:['scout','diveBomb','blackDeath']
+  },
+  panther: {
+    name:'Panzer V A Panther', nation:'german', category:'tank', type:'medium',
+    hp:50, fp:50, armor:55, members:2, ap:4, cpValue:1,
+    skills:['ambush','guerrilla','closeBombard','pantherHunt']
+  },
+  ar234b: {
+    name:'Ar 234B', nation:'german', category:'attacker', type:'medium',
+    hp:50, fp:55, armor:45, members:2, ap:3, cpValue:1,
+    skills:['scout','diveBomb','highSpeedBomb']
+  },
+  b29a: {
+    name:'B-29A 超级空中堡垒', nation:'american', category:'bomber', type:'heavy',
+    hp:110, fp:80, armor:75, members:1, ap:3,
+    skills:['deterBombard','strategicCruise','purifyingFire']
+  },
+  is3: {
+    name:'IS-3', nation:'soviet', category:'tank', type:'heavy',
+    hp:120, fp:80, armor:75, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','quakeFourSeas']
+  },
+  obj704: {
+    name:'Object.704', nation:'soviet', category:'td', type:'heavy',
+    hp:105, fp:95, armor:65, members:1, ap:3,
+    skills:['annihilateSnipe','breakAssault','apocalypse']
+  },
+  tu4d500: {
+    name:'Tu-4 D-500', nation:'soviet', category:'bomber', type:'heavy',
+    hp:100, fp:80, armor:75, members:1, ap:3,
+    skills:['deterBombard','strategicCruise','beyondIntercept']
+  },
+  zsu572: {
+    name:'ZSU-57-2', nation:'soviet', category:'aa', type:'medium',
+    hp:50, fp:45, armor:45, members:2, ap:4,
+    skills:['aaPatrol','aaBarrage','aaEmergency','zsuspecial']
+  },
+  tiger2: {
+    name:'虎 II', nation:'german', category:'tank', type:'heavy',
+    hp:110, fp:100, armor:75, members:1, ap:3,
+    skills:['empireSunset','holdFast','vigilance','closeBombard']
+  },
+  m4a4: {
+    name:'M4A4 谢尔曼', nation:'american', category:'tank', type:'medium',
+    hp:45, fp:50, armor:40, members:2, ap:4,
+    skills:['ambush','guerrilla','closeBombard','freedomCall']
+  },
+  t28gmc: {
+    name:'T28 GMC', nation:'american', category:'td', type:'heavy',
+    hp:100, fp:95, armor:75, members:1, ap:3,
+    skills:['heavyKill','breakAssault','annihilateSnipe']
+  },
+  ad4: {
+    name:'AD-4 天袭者', nation:'american', category:'attacker', type:'light',
+    hp:33, fp:30, armor:40, members:3, ap:4,
+    skills:['barrage','scout','diveBomb']
+  },
+  /* 1.2.4 新单位 */
+  spitfire: {
+    name:'Spitfire Mk.IX', nation:'british', category:'fighter', type:'light',
+    hp:33, fp:30, armor:30, members:3, ap:5,
+    skills:['scoutZone','groundStrafe','energyHunt','britishWings']
+  },
+  me262: {
+    name:'Me 262A', nation:'german', category:'fighter', type:'heavy',
+    hp:100, fp:105, armor:51, members:1, ap:3, noCP:true,
+    skills:['scoutZone','groundStrafe','energyHunt','shatterBarrage']
+  },
+  p51h5: {
+    name:'P-51H-5 Super Mustang', nation:'american', category:'fighter', type:'light',
+    hp:35, fp:32, armor:35, members:3, ap:5,
+    skills:['scoutZone','groundStrafe','energyHunt','skyNova']
+  },
+  is4: {
+    name:'IS-4(701)', nation:'soviet', category:'tank', type:'heavy',
+    hp:125, fp:75, armor:80, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','allForOne']
+  },
+  /* 1.2.5 新单位 */
+  flakpz4: {
+    name:'FlakPz IV 球状闪电', nation:'german', category:'aa', type:'light',
+    hp:33, fp:35, armor:35, members:3, ap:5,
+    skills:['aaPatrol','aaBarrage','aaEmergency','metalStorm']
+  },
+  la7: {
+    name:'La-7', nation:'soviet', category:'fighter', type:'light',
+    hp:35, fp:30, armor:40, members:3, ap:5,
+    skills:['scoutZone','groundStrafe','energyHunt','sovietSky']
+  },
+  yer2: {
+    name:'Yer-2 ACh-30B', nation:'soviet', category:'bomber', type:'medium',
+    hp:49, fp:49, armor:47, members:2, ap:4,
+    skills:['deterBombard','strategicCruise','unionSpear']
+  },
+  m26: {
+    name:'M26 潘兴', nation:'american', category:'tank', type:'heavy',
+    hp:105, fp:90, armor:55, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','heavyAssault']
+  },
+  /* ===== 1.2.6 新单位 ===== */
+  t34: {
+    name:'T34 重型', nation:'american', category:'tank', type:'heavy',
+    hp:110, fp:97, armor:67, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','armedTest']
+  },
+  katyusha: {
+    name:'BM-13 喀秋莎', nation:'soviet', category:'artillery', type:'light',
+    hp:30, fp:45, armor:25, members:3, ap:4,
+    skills:['ambush','suppression','emergencyShot']
+  },
+  crusader: {
+    name:'十字军', nation:'british', category:'tank', type:'medium',
+    hp:43, fp:35, armor:47, members:2, ap:4,
+    skills:['ambush','guerrilla','closeBombard','veteranCore']
+  },
+  churchill: {
+    name:'丘吉尔 AVRE', nation:'british', category:'tank', type:'heavy',
+    hp:105, fp:80, armor:77, members:1, ap:3,
+    skills:['ambush','suppression','emergencyShot','bunkerKiller']
+  },
+  /* ===== 1.2.7 新单位 ===== */
+  ho229: {
+    name:'Ho 229', nation:'german', category:'attacker', type:'heavy',
+    hp:90, fp:95, armor:45, members:1, ap:3, noCP:true,
+    skills:['groundStrafe','scout','energyHunt','stealthRaid','deathScythe']
+  },
+  p61b: {
+    name:'P-61B 黑寡妇', nation:'american', category:'fighter', type:'heavy',
+    hp:93, fp:85, armor:65, members:1, ap:3,
+    skills:['scoutZone','groundStrafe','energyHunt','nightIntercept']
+  },
+  conq: {
+    name:'征服者', nation:'british', category:'tank', type:'heavy',
+    hp:105, fp:80, armor:70, members:1, ap:3,
+    skills:['holdFast','vigilance','closeBombard','royalCharge']
+  },
+  t44: {
+    name:'T-44-100', nation:'soviet', category:'tank', type:'medium',
+    hp:53, fp:35, armor:35, members:2, ap:4,
+    skills:['holdFast','vigilance','closeBombard','armedAmbush']
+  },
+  leind: {
+    name:'莱茵女儿 III', nation:'german', category:'aa', type:'heavy',
+    hp:80, fp:90, armor:35, members:1, ap:3,
+    skills:['aaSnipeRocket','ammoLoad','ragnarok']
+  },
+  me163: {
+    name:'Me 163b（德）', nation:'german', category:'fighter', type:'light',
+    hp:32, fp:30, armor:33, members:3, ap:5, variant:'german',
+    skills:['scoutZone','groundStrafe','energyHunt','fuelLoad']
+  },
+  me163j: {
+    name:'J8M Autumn Water（日）', nation:'japanese', category:'fighter', type:'light',
+    hp:32, fp:30, armor:33, members:3, ap:5, variant:'japanese',
+    skills:['scoutZone','groundStrafe','energyHunt','fuelLoad']
+  },
+  go5: {
+    name:'TPV 120t gunmu', nation:'japanese', category:'tank', type:'heavy',
+    hp:120, fp:75, armor:80, members:1, ap:3, noCP:true,
+    skills:['holdFast','vigilance','closeBombard','lastSamurai']
+  },
+  /* ===== 1.2.8 新单位 ===== */
+  supermaus: {
+    name:'Panzer IX SuperMaus', nation:'german', category:'tank', type:'heavy',
+    hp:145, fp:90, armor:90, members:1, ap:3, warBeast:true,
+    skills:['holdFast','vigilance','closeBombard','mammothTrample']
+  },
+  kv6fm: {
+    name:'KV-6FM', nation:'soviet', category:'tank', type:'heavy',
+    hp:130, fp:110, armor:65, members:1, ap:3, warBeast:true,
+    skills:['kvMain','kvSec','kvRocket','kvinKick']
+  },
+  b36: {
+    name:'B-36B 和平缔造者', nation:'american', category:'bomber', type:'heavy',
+    hp:110, fp:95, armor:80, members:1, ap:3, warBeast:true,
+    skills:['deterBombard','strategicCruise','terriblePeace']
+  },
+  fv430: {
+    name:'FV 430bb 183', nation:'british', category:'td', type:'heavy',
+    hp:105, fp:120, armor:55, members:1, ap:3, warBeast:true,
+    skills:['breakAssault','annihilateSnipe','quakeHeaven']
+  },
+  shi10: {
+    name:'TPX 240t gummu', nation:'japanese', category:'tank', type:'heavy',
+    hp:135, fp:90, armor:80, members:1, ap:3, warBeast:true,
+    skills:['holdFast','vigilance','closeBombard','loftyRidge']
+  },
+  /* ===== 1.2.9 新单位 ===== */
+  bz176: {
+    name:'BZ-176', nation:'soviet', category:'tank', type:'heavy',
+    hp:100, fp:90, armor:75, members:1, ap:3, noCP:true,
+    teamBuffImmune:true, debuffImmune:true,
+    skills:['rocketA176','rocketB176','heavyShot176','barrage176','bigLuck176']
+  },
+  type79: {
+    name:'Type 79 mod 0', nation:'soviet', category:'tank', type:'medium',
+    hp:55, fp:45, armor:60, members:2, ap:4, cpValue:2,
+    teamBuffImmune:true, debuffImmune:true,
+    skills:['ambush','guerrilla','closeBombard','answerShot']
+  },
+  tesla: {
+    name:'特斯拉先进坦克', nation:'soviet', category:'tank', type:'medium',
+    hp:45, fp:45, armor:55, members:2, ap:4, cpValue:2,
+    skills:['teslaFast','teslaBurst','ironCurtain','teslaOverload']
+  },
+  dding: {
+    name:'豆丁坦克 IXV', nation:'japanese', category:'tank', type:'light',
+    hp:25, fp:30, armor:35, members:3, ap:6, cpValue:2, startHidden:1,
+    skills:['ambush','guerrilla','closeBombard','sneakStrike']
+  },
+  /* ===== v1.2.10 新单位 ===== */
+  e100: {
+    name:'E 100', nation:'german', category:'tank', type:'heavy',
+    hp:115, fp:93, armor:83, members:1, ap:3, noCP:true, variant:'e100',
+    skills:['holdFast','vigilance','closeBombard','beastImpactE100']
+  },
+  e100wt: {
+    name:'E 100 WT', nation:'german', category:'td', type:'heavy',
+    hp:90, fp:105, armor:40, members:1, ap:3, noCP:true, variant:'wt',
+    skills:['breakAssault','annihilateSnipe','doomEarth']
+  },
+  e25: {
+    name:'E 25', nation:'german', category:'td', type:'light',
+    hp:27, fp:35, armor:25, members:3, ap:5, cpValue:2,
+    skills:['breakAssault','annihilateSnipe','ambush','cockroach']
+  },
+  e50: {
+    name:'E 50', nation:'german', category:'tank', type:'medium',
+    hp:57, fp:57, armor:67, members:2, ap:4, cpValue:1,
+    skills:['holdFast','vigilance','closeBombard','chaosElbow']
+  },
+  ju88g: {
+    name:'Ju 88G-5', nation:'german', category:'bomber', type:'medium',
+    hp:45, fp:45, armor:45, members:2, ap:4,
+    skills:['deterBombard','strategicCruise','jammer88']
+  },
+};
+
+/* =========================================================
+   全局状态
+   ========================================================= */
+let globalPhase = -1;
+let currentPlayer = 0;
+let gameOver = false;
+let turnRunning = false;
+let executingUnitId = null;
+let selectedSkill = null;
+let vigilanceFired = false;
+let unitIdSeq = 0;
+const logLines = [];
+
+const state = {
+  players: [
+    { cp: 5, units: [], orders: [], cpMods: [] },
+    { cp: 8, units: [], orders: [], cpMods: [] }
+  ]
+};
+
+const gameConfig = { teamSize: 3, factionLock: false, vsAI: false };
+function isAI(pi) { return gameConfig.vsAI && pi === 1; }
+
+const draft = { player: 0, picks: [[], []], ju87Variant: ['D','D'], is3Variant: ['is3','is3'], me163Variant: ['german','german'], e100Variant: ['e100','e100'] };
+let draftSlotSelected = null;
+/* v1.2.8 修订版：选人页筛选条件 */
+const draftFilter = { tier: [], cat: [], nation: [], beast: 'all' };
+
+/* 取某个候选键在当前玩家构型下的实际单位模板（Ju 87 / IS-3 / Me 163 有互斥构型） */
+function draftDisplayTemplate(k, pi) {
+  if (k === 'ju87d') return UNIT_TEMPLATES[draft.ju87Variant[pi] === 'G' ? 'ju87g' : 'ju87d'];
+  if (k === 'is3') return UNIT_TEMPLATES[draft.is3Variant[pi] === 'obj704' ? 'obj704' : 'is3'];
+  if (k === 'me163') return UNIT_TEMPLATES[draft.me163Variant[pi] === 'japanese' ? 'me163j' : 'me163'];
+  if (k === 'e100') return UNIT_TEMPLATES[(draft.e100Variant && draft.e100Variant[pi] === 'wt') ? 'e100wt' : 'e100'];
+  return UNIT_TEMPLATES[k];
+}
+
+/* =========================================================
+   工具
+   ========================================================= */
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/* v1.2.10：【混乱肘击】重排站位用，优先用 crypto 取均匀随机数 */
+function secureShuffle(n) {
+  const arr = Array.from({ length: n }, (_, i) => i);
+  const buf = new Uint32Array(1);
+  const useCrypto = (typeof crypto !== 'undefined' && crypto && crypto.getRandomValues);
+  for (let i = n - 1; i > 0; i--) {
+    let r;
+    if (useCrypto) { crypto.getRandomValues(buf); r = buf[0] % (i + 1); }
+    else r = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i]; arr[i] = arr[r]; arr[r] = tmp;
+  }
+  return arr;
+}
+
+function log(msg, cls) {
+  logLines.push({ msg, cls: cls || '' });
+  if (logLines.length > 400) logLines.shift();
+  const body = document.getElementById('logBody');
+  if (body) {
+    const d = document.createElement('div');
+    d.className = 'log-line ' + (cls || '');
+    d.textContent = msg;
+    body.appendChild(d);
+    body.scrollTop = body.scrollHeight;
+  }
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
+}
+
+function showBanner(title, sub) {
+  const b = document.getElementById('actionBanner');
+  b.innerHTML = `${title}<small>${sub}</small>`;
+  b.classList.add('show');
+}
+function hideBanner() {
+  document.getElementById('actionBanner').classList.remove('show');
+}
+
+function findUnit(id) {
+  for (const p of state.players) {
+    const u = p.units.find(x => x.id === id);
+    if (u) return u;
+  }
+  return null;
+}
+
+function isAirUnit(u) {
+  return u.category === 'attacker' || u.category === 'bomber' || u.category === 'fighter';
+}
+function isGroundUnit(u) {
+  return !isAirUnit(u);
+}
+/* 1.2.7 战斗轰炸机：Ho 229 在部分判定中视为战斗机 */
+function isFighterLike(u) {
+  return !!u && (u.category === 'fighter' || u.key === 'ho229');
+}
+
+/* =========================================================
+   成员血量系统
+   ========================================================= */
+function syncHP(u) {
+  u.hp = u.memberHPs.reduce((a, b) => a + b, 0);
+  if (u.hp <= 0) {
+    u.hp = 0;
+    u.dead = true;
+    u.effects = [];
+    u.hidden = 0;
+    u.vigilance = false;
+    u.stunned = false;
+    log(`    💀 ${u.name} 被击毁！`, 'kill');
+  }
+}
+
+function membersOf(u) {
+  if (!u.memberHPs) return 0;
+  return u.memberHPs.filter(h => h > 0).length;
+}
+
+function applyDamageToUnit(u, dmg, isSplash) {
+  if (!u || u.dead || dmg <= 0) return;
+  if (isSplash) {
+    for (let i = 0; i < u.memberHPs.length && dmg > 0; i++) {
+      if (u.memberHPs[i] > 0) {
+        const take = Math.min(u.memberHPs[i], dmg);
+        u.memberHPs[i] -= take;
+        dmg -= take;
+      }
+    }
+  } else {
+    const idx = u.memberHPs.findIndex(h => h > 0);
+    if (idx >= 0) {
+      const take = Math.min(u.memberHPs[idx], dmg);
+      u.memberHPs[idx] -= take;
+    }
+  }
+  syncHP(u);
+  linkAnswerLinks();
+}
+
+/* v1.2.8 修订版：把成员血量按“前排优先”重新压紧。
+   修复 T-34-85【装甲洪流】等回血技能在总血量未越过一个成员血线时就把成员数补齐的问题，
+   保证成员数恒等于 ceil(总血量 / 单成员血量)。 */
+function packMembers(u) {
+  if (!u.memberHPs) return;
+  const max = u.memberHP;
+  let pool = u.memberHPs.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < u.memberHPs.length; i++) {
+    const give = Math.max(0, Math.min(max, pool));
+    u.memberHPs[i] = give;
+    pool -= give;
+  }
+}
+
+function healUnit(u, amount) {
+  if (!u || u.dead) return 0;
+  const membersBefore = membersOf(u);
+  let healed = 0;
+  for (let i = 0; i < u.memberHPs.length && amount > 0; i++) {
+    const max = u.memberHP;
+    if (u.memberHPs[i] < max) {
+      const take = Math.min(max - u.memberHPs[i], amount);
+      u.memberHPs[i] += take;
+      amount -= take;
+      healed += take;
+    }
+  }
+  packMembers(u);
+  syncHP(u);
+  const membersAfter = membersOf(u);
+  if (membersAfter > membersBefore && !u.dead) {
+    log(`      ${u.name} 恢复成员：${membersBefore} → ${membersAfter}（${u.hp}/${u.maxHP}）`, 'good');
+  }
+  return healed;
+}
+
+/* =========================================================
+   火力计算
+   ========================================================= */
+function fpPerMember(u) {
+  let v = u.baseFP;
+  for (const e of u.effects) if (e.kind === 'fpPerMember') v += e.value;
+  return Math.max(0, v);
+}
+
+function heavyPack(u) {
+  if (u.key !== 'obj704') return 0;
+  const P = state.players[u.owner];
+  return P.units.filter(x => !x.dead && x.type === 'heavy' && x.id !== u.id).length;
+}
+
+function getSingleMemberFP(u) {
+  let flat = 0;
+  for (const e of u.effects) if (e.kind === 'fpFlat') flat += e.value;
+  if (u.key === 'obj704') flat += 5 * heavyPack(u);
+  if (u.key === 'b4') {
+    const P = state.players[u.owner];
+    const idx = P.units.indexOf(u);
+    let frontAlive = 0;
+    for (let i = 0; i < idx; i++) if (!P.units[i].dead) frontAlive++;
+    if (frontAlive >= 2) flat += 10;
+  }
+  if (u.key === 'tiger2' && !u.dead && u.hp <= u.maxHP * 0.5) flat += 15;
+  if (u.key === 'go5' && !u.dead) {
+    const hasJap = state.players[u.owner].units.some(x => !x.dead && x.nation === 'japanese' && x.id !== u.id);
+    if (!hasJap) flat += 20;
+  }
+  if (u.key === 'katyusha' && !u.effects.some(e => e.kind === '校准')) {
+    return Math.max(0, Math.floor((fpPerMember(u) + flat) * 0.5));
+  }
+  /* 1.2.9：隐匿改为减伤，不再提供火力 */
+  return Math.max(0, fpPerMember(u) + flat);
+}
+
+function attackFP(u) {
+  return getSingleMemberFP(u) * membersOf(u);
+}
+
+/* v1.2.8 修订版：不乘成员数、常驻生效的固定火力加成。
+   伤害结算里这些值通过 baseExtraTotalFP 计入，这里只用于界面显示与 AI 估值，
+   修复 T-44-100【新生代】火力加成在卡片上"看不到"的问题。 */
+/* v1.2.10：E 系列与【万能博士】带来的固定加成（不乘成员数） */
+const E_SERIES = new Set(['e100', 'e100wt', 'e50', 'e25']);
+function countESeries(owner) {
+  const P = state.players[owner];
+  let n = 0;
+  for (const a of P.units) if (!a.dead && E_SERIES.has(a.key)) n++;
+  return n;
+}
+function distinctCategories(owner) {
+  const P = state.players[owner];
+  const set = new Set();
+  for (const a of P.units) if (!a.dead) set.add(a.category);
+  return set.size;
+}
+function passiveFlatFP(u) {
+  if (!u || u.dead) return 0;
+  let n = 0;
+  /* E家人-2：+5 火力 / 每个友方 E 系列单位（含自身） */
+  if (u.key === 'e100wt' || u.key === 'e25') n += 5 * countESeries(u.owner);
+  if (u.key === 'ju88g') n += 5 * distinctCategories(u.owner); /* 万能博士：+5 火力/每种类型 */
+  return n;
+}
+
+function staticFlatFP(u) {
+  if (!u || u.dead) return 0;
+  let n = 0;
+  n += passiveFlatFP(u);
+  if (u.key === 't44') n += (u._t44fp || 0);
+  if (u.key === 'flakpz4') {
+    const P = state.players[u.owner];
+    const idx = P.units.indexOf(u);
+    let frontGerman = 0;
+    for (let i = 0; i < idx; i++) if (!P.units[i].dead && P.units[i].nation === 'german') frontGerman++;
+    n += 5 * frontGerman;
+  }
+  return n;
+}
+
+/* 界面上显示的总火力（含不乘成员数的固定加成） */
+function totalFP(u) {
+  return attackFP(u) + staticFlatFP(u);
+}
+
+function armorOf(u) {
+  let v = u.baseArmor;
+  for (const e of u.effects) if (e.kind === 'armor') v += e.value;
+  if (u.key === 't70' && membersOf(u) <= 1) v += 15;
+  if (u.key === 'tiger2' && !u.dead && u.hp <= u.maxHP * 0.5) v += 10;
+  /* 1.2.4 联盟坚盾（1.2.9：【战狠】不受任何团队增益，光环无效） */
+  if (u.nation === 'soviet' && !u.teamBuffImmune) {
+    const P = state.players[u.owner];
+    for (const a of P.units) {
+      if (a.dead || a.key !== 'is4' || a.id === u.id) continue;
+      if (a.slot < u.slot) v += 10;
+    }
+  }
+  /* 1.2.5 FlakPz IV 伴随防空：前方每有一个友方德抑智单位，+5装甲 */
+  if (u.key === 'flakpz4') {
+    const P = state.players[u.owner];
+    const idx = P.units.indexOf(u);
+    let frontGerman = 0;
+    for (let i = 0; i < idx; i++) {
+      if (!P.units[i].dead && P.units[i].nation === 'german') frontGerman++;
+    }
+    v += 5 * frontGerman;
+  }
+  /* v1.2.8 KV-6FM 无需转向，直指柏林：白刃战 +15 装甲 */
+  if (u.key === 'kv6fm' && u._inMelee) v += 15;
+  /* v1.2.10 E家人-1：每有一个友方 E 系列单位（含自身）+5 装甲（E 100 / E 50） */
+  if (u.key === 'e100' || u.key === 'e50') v += 5 * countESeries(u.owner);
+  /* v1.2.10 Ju 88G-5【万能博士】：友方每存在一种单位类型，+5 装甲 */
+  if (u.key === 'ju88g') v += 5 * distinctCategories(u.owner);
+  return Math.max(0, v);
+}
+
+function misarmor(def, attacker) {
+  if (!def || def.dead || def.key !== 'ar234b') return 0;
+  if (!attacker || attacker.dead) return 0;
+  if (attacker.slot === def.slot) return 0;
+  return 10;
+}
+
+function vulnOf(u) {
+  let v = 0;
+  for (const e of u.effects) {
+    /* v1.2.8 修订版：【索敌】的易伤要到 activeFrom（下一个友方回合）才生效 */
+    if (e.kind === 'vuln' && globalPhase >= (e.activeFrom || 0) && globalPhase < e.expirePhase) v += e.value;
+  }
+  return v;
+}
+
+function isMarked(u) { return u.effects.some(e => e.kind === 'mark'); }
+
+/* =========================================================
+   v1.2.9 状态拦截层
+   【战狠】拒绝友方团队增益；【超时空战士】拒绝一切外来负面效果与减益。
+   两者都只拦"外来"施加，自身施加的负面（如 BZ-176 自动装弹机自眩晕）不受影响。
+   ========================================================= */
+function isBuffEffect(e) {
+  if (e.kind === 'armor') return e.value > 0;
+  if (e.kind === 'fpPerMember') return e.value > 0;
+  if (e.kind === 'fpFlat') return e.value > 0;
+  if (e.kind === 'taunt') return true;
+  if (e.kind === 'strategicCruise') return true;
+  if (e.kind === 'freeSkills') return true;
+  if (e.kind === 'superSpeed' || e.kind === 'overload' || e.kind === '校准') return true;
+  return false;
+}
+
+function isDebuff(e) {
+  if (e.kind === 'armor' || e.kind === 'fpFlat' || e.kind === 'fpPerMember') return e.value < 0;
+  if (['mark', 'vuln', 'burn', 'paralyze', 'rideFace', 'answer', 'answerSelf', 'stun'].includes(e.kind)) return true;
+  return false;
+}
+
+function addEffect(u, e) {
+  if (!u || !e) return;
+  /* v1.2.10：中立效果（【测距中】【已测距】等）不受【战狠】/【超时空战士】影响 */
+  if (e.neutral) { u.effects.push(e); return; }
+  if (u.debuffImmune && !e.self && isDebuff(e)) {
+    log(`    🛡 ${u.name}【超时空战士】免疫【${e.name || e.kind}】`, 'good');
+    return;
+  }
+  if (u.teamBuffImmune && e.fromAlly && isBuffEffect(e)) {
+    log(`    🛡 ${u.name}【战狠】拒绝接受团队增益【${e.name || e.kind}】`, 'good');
+    return;
+  }
+  u.effects.push(e);
+}
+
+/* 1.2.9 隐匿 II 免疫【标记】 */
+function applyMark(u) {
+  if (!u || u.dead) return;
+  if (u.hidden >= 2) { log(`    🌫 ${u.name}【隐匿 II】免疫【标记】`, 'good'); return; }
+  addEffect(u, { kind:'mark', expirePhase: globalPhase + 4, name:'标记' });
+}
+function applyShortMark(u) {
+  if (!u || u.dead) return;
+  if (u.hidden >= 2) { log(`    🌫 ${u.name}【隐匿 II】免疫【标记】`, 'good'); return; }
+  addEffect(u, { kind:'mark', expirePhase: globalPhase + 2, name:'短标记' });
+}
+
+/* 1.2.9 眩晕统一入口（支持多回合，尊重【超时空战士】） */
+function stunUnit(u, turns, selfInflicted) {
+  if (!u || u.dead) return false;
+  if (!selfInflicted && u.debuffImmune) {
+    log(`    🛡 ${u.name}【超时空战士】免疫【眩晕】`, 'good');
+    return false;
+  }
+  u.stunned = true;
+  u._stunTurns = Math.max(u._stunTurns || 0, turns || 1);
+  return true;
+}
+
+/* 1.2.9 隐匿 II：敌方广域（AOE）技能还有其他目标时，不会把隐匿 II 单位选为目标。
+   若全场只剩隐匿 II 单位，则照常命中（避免技能完全无法生效）。 */
+function aoeCandidates(list) {
+  const arr = list.filter(u => u && !u.dead);
+  const vis = arr.filter(u => u.hidden < 2);
+  return vis.length > 0 ? vis : arr;
+}
+
+/* 1.2.9 BZ-176【自动装弹机】：每次主动攻击消耗 1 层【待发弹】，
+   归零后不立即眩晕，而是在自身回合结束时统一结算（见 executeTurn 末段）。 */
+const AMMO_UNITS = { bz176: { max: 2, stun: 2 }, e100wt: { max: 6, stun: 3 } };
+function consumeAmmo(u, n) {
+  if (!u || u.dead || !AMMO_UNITS[u.key]) return;
+  u._ammo = Math.max(0, (u._ammo || 0) - (n || 1));
+  log(`    🎯 ${u.name} 消耗【待发弹】（剩余 ${u._ammo} 层）`);
+  if (u._ammo <= 0) u._ammoStunPending = true;
+}
+
+/* 1.2.9 特斯拉【EMP】：1 层【麻痹】，3 层转化为【眩晕】1 回合；眩晕中免疫麻痹 */
+function applyParalyze(u) {
+  if (!u || u.dead) return;
+  if (u.debuffImmune) { log(`    🛡 ${u.name}【超时空战士】免疫【麻痹】`, 'good'); return; }
+  if (u.stunned) return;
+  let e = u.effects.find(x => x.kind === 'paralyze');
+  if (!e) { e = { kind:'paralyze', stacks:0, expirePhase: Infinity, name:'麻痹' }; u.effects.push(e); }
+  e.stacks += 1;
+  if (e.stacks >= 3) {
+    u.effects = u.effects.filter(x => x.kind !== 'paralyze');
+    log(`    ⚡ ${u.name}【麻痹】叠满 3 层，转化为【眩晕】1 回合`, 'hl');
+    stunUnit(u, 1, false);
+  } else {
+    log(`    ⚡ ${u.name} 获得【麻痹】（${e.stacks}/3）`, 'dmg');
+  }
+}
+
+/* 1.2.9 Type 79 mod 0【回答】双向倍率惩罚 */
+function answerMult(atk, def) {
+  if (!atk || !def) return 1;
+  const ans = atk.effects.find(e => e.kind === 'answer' && globalPhase < (e.expirePhase || Infinity));
+  if (ans) {
+    const src = findUnit(ans.sourceId);
+    if (!src || src.dead) return 1;                 /* 施加者已阵亡 → 惩罚解除 */
+    if (def.id === src.id) return 1;                /* 攻击该 Type 79 本人 → 无惩罚 */
+    return 0.5;
+  }
+  const selfAns = atk.effects.find(e => e.kind === 'answerSelf' && globalPhase < (e.expirePhase || Infinity));
+  if (selfAns) {
+    const marked = findUnit(selfAns.targetId);
+    if (!marked || marked.dead) return 1;
+    const has = marked.effects.some(e => e.kind === 'answer' && e.sourceId === atk.id);
+    if (!has) return 1;
+    return (def.id === marked.id) ? 1 : 0.5;        /* 打没有【回答】的单位 → -50% */
+  }
+  return 1;
+}
+
+/* =========================================================
+   v1.2.10 光学测距仪 / 光学瞄准镜
+   ========================================================= */
+const OPTIC_UNITS = new Set(['e100', 'e100wt']);
+function hasOpticRange(u) { return !!u && !u.dead && OPTIC_UNITS.has(u.key); }
+function hasMeasured(u) { return !!u && !u.dead && u.effects.some(e => e.kind === 'measured'); }
+
+/* v1.2.10：【回答】与 Type 79 的自我惩罚必须同生共死，任一方被移除，另一方立即移除 */
+function linkAnswerLinks() {
+  const all = state.players[0].units.concat(state.players[1].units);
+  for (const u of all) {
+    if (u.dead) continue;
+    u.effects = u.effects.filter(e => {
+      if (e.kind !== 'answer') return true;
+      const src = findUnit(e.sourceId);
+      if (!src || src.dead) return false;
+      return src.effects.some(x => x.kind === 'answerSelf' && x.targetId === u.id);
+    });
+    if (u.effects.some(e => e.kind === 'answerSelf')) {
+      u.effects = u.effects.filter(e => {
+        if (e.kind !== 'answerSelf') return true;
+        const t = findUnit(e.targetId);
+        if (!t || t.dead) return false;
+        return t.effects.some(x => x.kind === 'answer' && x.sourceId === u.id);
+      });
+    }
+  }
+}
+
+function findTaunt(side) {
+  const P = state.players[side];
+  return P.units.find(u => !u.dead && u.effects.some(e => e.kind === 'taunt' && globalPhase < e.expirePhase)) || null;
+}
+
+function aliveUnits(side) { return state.players[side].units.filter(u => !u.dead); }
+function frontEnemy(side) {
+  const arr = aliveUnits(1 - side);
+  return arr.length ? arr[0] : null;
+}
+
+function templateCP(t) {
+  if (t.warBeast) return -1;
+  if (t.noCP) return 0;
+  if (t.cpValue !== undefined) return t.cpValue;
+  return t.type === 'heavy' ? 1 : 2;
+}
+
+/* =========================================================
+   单位创建
+   ========================================================= */
+function createUnit(key, owner, variantOverride) {
+  let actualKey = key;
+  if (key === 'ju87d') {
+    const v = variantOverride || draft.ju87Variant[owner] || 'D';
+    actualKey = v === 'G' ? 'ju87g' : 'ju87d';
+  }
+  if (key === 'is3') {
+    const v = variantOverride || draft.is3Variant[owner] || 'is3';
+    actualKey = v === 'obj704' ? 'obj704' : 'is3';
+  }
+  if (key === 'me163') {
+    const v = variantOverride || (draft.me163Variant && draft.me163Variant[owner]) || 'german';
+    actualKey = v === 'japanese' ? 'me163j' : 'me163';
+  }
+  if (key === 'e100') {
+    const v = variantOverride || (draft.e100Variant && draft.e100Variant[owner]) || 'e100';
+    actualKey = v === 'wt' ? 'e100wt' : 'e100';
+  }
+  const t = UNIT_TEMPLATES[actualKey];
+  return {
+    id: ++unitIdSeq,
+    key: actualKey, name: t.name, nation: t.nation,
+    category: t.category, type: t.type,
+    maxMembers: t.members, memberHP: t.hp,
+    baseFP: t.fp, baseArmor: t.armor,
+    maxAP: t.ap, cpValue: t.cpValue,
+    maxHP: t.hp * t.members,
+    memberHPs: Array(t.members).fill(t.hp),
+    hp: t.hp * t.members,
+    ap: t.ap, owner,
+    skills: t.skills.slice(),
+    slot: null, fastBombMult: 1.20,
+    effects: [], hidden: t.startHidden || 0, vigilance: false, stunned: false, dead: false,
+    _stunTurns: 0,
+    /* 1.2.9 战狠 / 超时空战士 */
+    teamBuffImmune: !!t.teamBuffImmune, debuffImmune: !!t.debuffImmune,
+    /* 1.2.9 BZ-176 自动装弹机 */
+    _ammo: actualKey === 'bz176' ? 2 : (actualKey === 'e100wt' ? 6 : 0), _ammoStunPending: false, _overload: false, _ironCurtainUsed: false,
+    flagTriggered: false,
+    /* 1.2.5 */
+    unionSpearExtraCP: 0,
+    heavyAssaultDiscount: 0,
+    _apBefore: t.ap,
+    _attackedLastTurn: false, _attackedThisTurn: false, _calibGiven: false,
+    _is4TriggeredFor: new Map(),
+    _dmgThisTurn: 0, _dmgHist: [], _actedActively: false, _fuelBoost: false, _t44fp: 0,
+    /* 1.2.8 */
+    warBeast: !!t.warBeast, _inMelee: false, _actedThisPhase: false,
+    _actedActiveThisRound: false, _actedActiveLastRound: false, _skillLock: {},
+    noCP: !!(t.noCP || t.warBeast),
+  };
+}
+
+/* =========================================================
+   技能成本
+   ========================================================= */
+function isSkillLocked(unit, skillId) {
+  /* 通用化（1.2.10 Ho 229 也带冷却）：任何写了 _skillLock 的单位都生效 */
+  return !!unit._skillLock && (unit._skillLock[skillId] || 0) > globalPhase;
+}
+function getSkillCost(unit, skillId) {
+  const S = SKILLS[skillId];
+  let ap = S.ap, cp = S.cp;
+  const free = unit.effects.find(e =>
+    e.kind === 'freeSkills' && globalPhase >= e.activeFrom && globalPhase < e.expirePhase);
+  if (free) { ap = 0; cp = Math.max(0, cp - 2); }
+  if (skillId === 'doomWeapon') {
+    const allies = aliveUnits(unit.owner);
+    if (allies.length === 1 && allies[0].id === unit.id) { ap = 0; cp = 0; }
+  }
+  if (skillId === 'quakeFourSeas') { cp = 1 + aliveUnits(1 - unit.owner).length; }
+  if (skillId === 'skyNova') {
+    const round = Math.floor(globalPhase / 2) + 1;
+    if (round % 2 === 0) ap = Math.max(0, ap - 2);
+  }
+  /* 1.2.5 联盟之矛：CP 花费随使用次数 +1 */
+  if (skillId === 'unionSpear') {
+    cp += (unit.unionSpearExtraCP || 0);
+  }
+  /* 1.2.5 重装突袭：AP/CP 花费随使用次数 -1（下限 0） */
+  if (skillId === 'heavyAssault') {
+    const d = unit.heavyAssaultDiscount || 0;
+    ap = Math.max(0, ap - d);
+    cp = Math.max(0, cp - d);
+  }
+  /* 1.2.6 喀秋莎区域覆盖：火力压制 CP 降为 3 */
+  if (skillId === 'suppression' && unit.key === 'katyusha') { cp = Math.min(cp, 4); }
+  /* 1.2.6 老牌中坚：每有一个友方单位 CP 花费 -1 */
+  if (skillId === 'veteranCore') { cp = Math.max(0, 7 - (aliveUnits(unit.owner).length - 1)); }
+  const _red = unit.effects.find(e => e.kind === 'costReduce' && globalPhase >= (e.activeFrom||0) && globalPhase < (e.expirePhase||Infinity));
+  if (_red) { ap = Math.max(0, ap - 1); cp = Math.max(0, cp - 1); }
+  return { ap, cp };
+}
+
+/* =========================================================
+   伤害计算
+   ========================================================= */
+const ARMOR_C = 50;
+
+function computeDamage(atk, def, mult, critBonus, noCrit, isSplash, useSingle, extraTotalFP, ignoreArmor) {
+  let critChance = noCrit ? 0 : (0.10 + (critBonus || 0));
+  if (atk.key === 'ju87d' && !noCrit) critChance += 0.15;
+  /* v1.2.10 重炮坦克：FV 430bb 183 的暴击伤害倍率为 200% */
+  const critMult = (atk.key === 'fv430') ? 2.0 : 1.5;
+  /* v1.2.10 E 100 WT【武器运载车】：受到的额外 10% 计入攻击倍率 */
+  const effMult = mult + (def.key === 'e100wt' ? 0.10 : 0);
+
+  const crit = Math.random() < critChance;
+  let fp;
+  /* 1.2.9 复合装甲：Type 79 mod 0 被攻击时，敌方只能使用基础火力 */
+  if (def.key === 'type79') {
+    fp = useSingle ? atk.baseFP : atk.baseFP * membersOf(atk);
+  } else {
+    fp = useSingle ? getSingleMemberFP(atk) : (def.key === 'crusader' ? getSingleMemberFP(atk) : attackFP(atk));
+    fp += (extraTotalFP || 0);
+  }
+  fp = fp * effMult * (crit ? critMult : 1);
+  /* 1.2.9 【回答】双向惩罚与【骑脸】加伤 */
+  const _ansM = answerMult(atk, def);
+  if (_ansM !== 1) fp *= _ansM;
+  if (atk.key === 'bz176' && def.effects.some(e => e.kind === 'rideFace' && e.sourceId === atk.id && globalPhase < (e.expirePhase || Infinity))) fp *= 1.25;
+  fp = Math.floor(fp);
+
+  let tempArmorReduce = 0;
+  if (atk.key === 'ju87g') tempArmorReduce = 20;
+
+  let effectiveArmor = Math.max(0, armorOf(def) + misarmor(def, atk) - tempArmorReduce);
+  if (def.key === 't28gmc' && atk && isGroundUnit(atk)) effectiveArmor += 15;
+
+  /* 1.2.6 T34 APCR：攻击装甲>70的目标时临时-10装甲 */
+  if (atk && atk.key === 't34' && (armorOf(def) + misarmor(def, atk)) > 70) effectiveArmor = Math.max(0, effectiveArmor - 10);
+
+  /* 1.2.5 Spitfire 被动：条件改为空军/防空炮 + AP 严格大于 */
+  if (def.key === 'spitfire' && atk && (isAirUnit(atk) || atk.category === 'aa')) {
+    const defAP = def.ap;
+    const atkAPBefore = (atk._apBefore !== undefined) ? atk._apBefore : atk.ap;
+    if (defAP > atkAPBefore) {
+      effectiveArmor += 998244353;
+    }
+  }
+  /* 1.2.4 P-51H-5 超越极限 */
+  if (def.key === 'p51h5' && atk && isAirUnit(atk)) {
+    let extra = 15;
+    if (armorOf(def) + extra > armorOf(atk)) extra += 15;
+    effectiveArmor += extra;
+  }
+  /* 1.2.5 La-7 王牌座驾：被战斗机攻击 +10 装甲 */
+  if (def.key === 'la7' && atk && isFighterLike(atk)) {
+    effectiveArmor += 10;
+  }
+
+  /* 1.2.9 APFSDS：Type 79 mod 0 攻击装甲 ≥70 的目标时无视装甲，倍率 -25% */
+  if (atk && atk.key === 'type79' && (armorOf(def) + misarmor(def, atk)) >= 70) {
+    effectiveArmor = 0;
+    fp = Math.floor(fp * 0.75);
+  }
+
+  if (ignoreArmor) effectiveArmor = 0;
+  const damageMultiplier = ARMOR_C / (effectiveArmor + ARMOR_C);
+  let dmg = Math.floor(fp * damageMultiplier);
+
+  dmg += vulnOf(def);
+  /* 1.2.9 隐匿重做：受到的伤害 -10%（【隐匿 I】【隐匿 II】均为 10% 倍率减免） */
+  const _dmgBeforeHidden = dmg;
+  if (def.hidden > 0) dmg = Math.floor(dmg * 0.9);
+  const hiddenReduce = _dmgBeforeHidden - dmg;
+  if (hiddenReduce > 0) dmg = Math.max(dmg, 0);
+  /* v1.2.10 E 50【重型中坦】：受到的伤害 -10% */
+  if (def.key === 'e50') dmg = Math.floor(dmg * 0.9);
+
+  if (def.key === 'maus') dmg = Math.max(0, dmg - 5);
+  /* v1.2.8 Panzer IX 超重装+：友方德抑智单位受到伤害 -5（过护甲后结算） */
+  if (def.nation === 'german' && state.players[def.owner].units.some(x => x.key === 'supermaus' && !x.dead)) dmg = Math.max(0, dmg - 5);
+  dmg = Math.max(0, dmg);
+
+  return { dmg, crit, hiddenReduce, potential: fp, tempArmorReduce };
+}
+
+function counterStrike(atk, def, mult, isSplash = true) {
+  const memberCount = membersOf(atk);
+  const attacks = isSplash ? 1 : Math.max(1, memberCount);
+  let totalDmg = 0;
+  for (let i = 0; i < attacks; i++) {
+    if (atk.dead || def.dead) break;
+    const baseFP = isSplash ? attackFP(atk) : getSingleMemberFP(atk);
+    let fp = Math.floor(baseFP * (mult + (def.key === 'e100wt' ? 0.10 : 0)));
+    const effectiveArmor = Math.max(0, armorOf(def) + misarmor(def, atk));
+    const damageMultiplier = ARMOR_C / (effectiveArmor + ARMOR_C);
+    let dmg = Math.floor(fp * damageMultiplier);
+    dmg += vulnOf(def);
+    /* 1.2.9 隐匿：受到伤害 -10% */
+    if (def.hidden > 0) dmg = Math.max(0, Math.floor(dmg * 0.9));
+    if (def.key === 'e50') dmg = Math.floor(dmg * 0.9);
+    /* v1.2.8 修订版：警戒/反击同样要过【超重装】【超重装+】减伤（原先只有主动攻击才算） */
+    if (def.key === 'maus') dmg = Math.max(0, dmg - 5);
+    if (def.nation === 'german' && state.players[def.owner].units.some(x => x.key === 'supermaus' && !x.dead)) dmg = Math.max(0, dmg - 5);
+    dmg = Math.max(0, dmg);
+    applyDamageToUnit(def, dmg, isSplash);
+    /* 1.2.9 特斯拉【EMP】：警戒/反击造成的伤害同样计入麻痹 */
+    if (atk.key === 'tesla' && dmg > 0) applyParalyze(def);
+    totalDmg += dmg;
+  }
+  return totalDmg;
+}
+
+/* =========================================================
+   反击/被动
+   ========================================================= */
+function checkVigilance(attacker) {
+  if (vigilanceFired) return;
+  if (!attacker || attacker.dead) return;
+  const D = state.players[1 - attacker.owner];
+  const vigs = D.units.filter(u => !u.dead && u.vigilance);
+  if (vigs.length === 0) return;
+  vigilanceFired = true;
+  for (const v of vigs) {
+    if (v.dead) continue;
+    log(`    ⚡ ${v.name} 发动【防卫警戒】反击！`, 'hl');
+    const dmg = counterStrike(v, attacker, 0.75, false);
+    log(`      ${v.name} → ${attacker.name}：${dmg} 伤害（非溅射）`, 'dmg');
+    if (attacker.dead) break;
+  }
+}
+
+function checkStrategicCruise(attacker, defender) {
+  if (!attacker || attacker.dead) return;
+  if (!defender || defender.dead) return;
+  const has = defender.effects.some(e => e.kind === 'strategicCruise' && globalPhase < e.expirePhase);
+  if (!has) return;
+  const dmg = counterStrike(defender, attacker, 0.5, true);
+  log(`      ⚡ ${defender.name} 【战略巡航】反击 ${attacker.name}：${dmg} 伤害`, 'dmg');
+}
+
+function reflectArmor(u, attacker, potential) {
+  if (!u || (u.key !== 'is3' && u.key !== 'obj704')) return;
+  if (!attacker || attacker.dead) return;
+  const aA = armorOf(attacker);
+  if (aA <= 0) return;
+  let reflect = Math.min(Math.floor(potential * (armorOf(u) / 2 / aA)), 75);
+  u.baseArmor -= 5;
+  if (reflect > 0) {
+    const effArmor = Math.max(0, armorOf(attacker));
+    const dmgMult = ARMOR_C / (effArmor + ARMOR_C);
+    reflect = Math.max(0, Math.floor(reflect * dmgMult));
+    log(`    🪞 ${u.name}【反射装甲】反弹 ${reflect} 伤害（非溅射），自身装甲永久 -5（现装甲 ${armorOf(u)}）`, 'dmg');
+    applyDamageToUnit(attacker, reflect, false);
+  }
+}
+
+/* 拥有【战斗箱单元】被动的单位（v1.2.8 修订版补入 B-36B / P-61B） */
+const BOX_UNITS = new Set(['b29a', 'tu4d500', 'b36', 'p61b']);
+
+function combatBox(box, attacker) {
+  if (!box || box.dead || !BOX_UNITS.has(box.key)) return;
+  if (!attacker || attacker.dead) return;
+  if (attacker.key === 'me262') {
+    log(`    📦 ${box.name}【战斗箱单元】对 ${attacker.name} 无效（火箭助推免疫）`);
+    return;
+  }
+  let dmg = Math.floor(armorOf(box) * 0.5);
+  const effArmor = Math.max(0, armorOf(attacker));
+  const dmgMult = ARMOR_C / (effArmor + ARMOR_C);
+  dmg = Math.max(0, Math.floor(dmg * dmgMult));
+  box.baseArmor -= 5;
+  log(`    📦 ${box.name}【战斗箱单元】反击 ${attacker.name}：${dmg} 伤害（非溅射），自身装甲永久 -5（现装甲 ${armorOf(box)}）`, 'dmg');
+  applyDamageToUnit(attacker, dmg, false);
+}
+
+/* 1.2.5 IS-4 我为人人：同一目标只触发一次 */
+function checkIs4Guard(attacker, target) {
+  if (!attacker || attacker.dead) return;
+  if (!attacker._is4TriggeredFor) attacker._is4TriggeredFor = new Map();
+  const tid = target ? target.id : 'none';
+  const D = state.players[1 - attacker.owner];
+  for (const u of D.units) {
+    if (u.dead || u.key !== 'is4') continue;
+    const key = u.id + ':' + tid;
+    if (attacker._is4TriggeredFor.get(key)) continue;
+    const g = u.effects.find(e => e.kind === 'is4Guard' && e.usesLeft > 0 && globalPhase < e.expirePhase);
+    if (!g) continue;
+    g.usesLeft -= 1;
+    attacker._is4TriggeredFor.set(key, true);
+    log(`    ⚡ ${u.name}【我为人人】警戒反击 ${attacker.name}（剩余 ${g.usesLeft} 次）`, 'hl');
+    const dmg = counterStrike(u, attacker, 1.25, false);
+    log(`      ${u.name} → ${attacker.name}：${dmg} 伤害（非溅射）`, 'dmg');
+    if (attacker.dead) return;
+  }
+}
+
+function checkBritishWings(defenderSide, actor) {
+  if (!isAirUnit(actor)) return false;
+  const opp = state.players[defenderSide];
+  for (const w of opp.units) {
+    if (w.dead) continue;
+    const e = w.effects.find(x =>
+      x.kind === 'britishWings' && !x.used &&
+      globalPhase >= x.activeFrom && globalPhase < x.expirePhase);
+    if (e) {
+      e.used = true;
+      log(`    🎯 ${w.name}【不列颠之翼】使 ${actor.name} 行动失效，并警戒攻击！`, 'hl');
+      const dmg = counterStrike(w, actor, 0.75, false);
+      log(`      ${w.name} → ${actor.name}：${dmg} 伤害（非溅射）`, 'dmg');
+      return true;
+    }
+  }
+  return false;
+}
+
+function handleActiveAttackPassives(attacker, target) {
+  /* 1.2.9【战狠】：不接受任何团队增益，故【胜利旗帜】对其无效 */
+  if (attacker.nation === 'soviet' && !attacker.teamBuffImmune) {
+    const P = state.players[attacker.owner];
+    for (const u of P.units) {
+      if (u.key === 'is2' && !u.dead && !u.flagTriggered) {
+        u.flagTriggered = true;
+        addEffect(attacker, { kind:'fpPerMember', value:10, expirePhase: globalPhase + 2, name:'胜利旗帜', fromAlly: true });
+        log(`    🚩 ${u.name}【胜利旗帜】使 ${attacker.name} 火力 +10/成员（本回合）`, 'good');
+        break;
+      }
+    }
+  }
+  if (attacker.key === 'me264') {
+    const enemies = aliveUnits(1 - attacker.owner);
+    if (enemies.length > 0 && enemies[enemies.length - 1].id === target.id) {
+      state.players[attacker.owner].cp += 1;
+      log(`    ✈ ${attacker.name}【跨洋轰炸】恢复 1 CP`, 'good');
+    }
+  }
+}
+
+function doAttack(attacker, target, mult, opts) {
+  opts = opts || {};
+  if (!attacker || attacker.dead) return;
+  if (!target || target.dead) {
+    log('    ⚠ 没有目标，攻击落空（AP/CP 已消耗）', 'dmg');
+    renderAll();
+    return;
+  }
+
+  handleActiveAttackPassives(attacker, target);
+
+  if (!opts.noTaunt) {
+    const taunt = findTaunt(1 - attacker.owner);
+    if (taunt) target = taunt;
+  }
+
+  /* v1.2.10 光电干扰场：下个敌方回合，敌方「单目标主动攻击」的指向目标随机化。
+     目标池 = 全场所有存活单位（含攻击者本人与施法方）；多目标（AOE）技能与白刃战不受影响。 */
+  if (opts.skillId && !opts.melee && !AOE_SKILLS.has(opts.skillId) && !opts.jammerBypass) {
+    let jam = null;
+    for (const e of state.players[1 - attacker.owner].units) {
+      if (e.dead) continue;
+      if (e.effects.some(x => x.kind === 'jamField' && globalPhase >= (x.activeFrom || 0) && globalPhase < (x.expirePhase || Infinity))) { jam = e; break; }
+    }
+    if (jam) {
+      const pool = aliveUnits(0).concat(aliveUnits(1));
+      if (pool.length > 0) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        if (pick) {
+          if (pick.id !== target.id) log(`    📡 ${jam.name}【光电干扰场】${attacker.name} 的攻击被改向 → ${pick.name}${pick.owner === attacker.owner ? '（本方）' : ''}`, 'hl');
+          target = pick;
+        }
+      }
+    }
+  }
+
+  const oldBaseFP = attacker.baseFP;
+  if (attacker.key === 'zsu572') {
+    if (isAirUnit(target)) attacker.baseFP -= 10;
+    else attacker.baseFP += 10;
+  }
+  if (opts.skillId === 'shatterBarrage' && target.category === 'bomber') {
+    attacker.baseFP += 20;
+  }
+
+  const isSplash = !NON_SPLASH_SKILLS.has(opts.skillId || '');
+  const memberCount = membersOf(attacker);
+  const attacks = isSplash ? 1 : Math.max(1, memberCount);
+  /* 1.2.7 Ho 229 隐身轰炸机：主动攻击不触发警戒类反击（反射装甲除外） */
+  const stealth = (attacker.key === 'ho229') || !!opts.melee;
+  attacker._actedActiveThisRound = true;
+  /* v1.2.8 FV430 HESH（白刃同样生效）；1.2.9 BZ-176 同样具有 HESH */
+  if ((attacker.key === 'fv430' || attacker.key === 'bz176') && attackFP(attacker) >= armorOf(target) * 1.5) { mult *= 1.25; log('    ' + attacker.name + '【HESH】火力≥目标装甲×1.5，倍率 +25%', 'good'); }
+  /* v1.2.10 光学瞄准镜：攻击带【已测距】的目标，倍率 +25% */
+  if (OPTIC_UNITS.has(attacker.key) && hasMeasured(target)) { mult *= 1.25; log('    🎯 ' + attacker.name + '【光学瞄准镜】目标处于【已测距】，倍率 +25%', 'good'); }
+  /* v1.2.10 E 100 WT【狂暴装填】：倍率 +10%×(6−本段攻击消耗前的【待发弹】) */
+  if (attacker.key === 'e100wt') {
+    const _am = attacker._ammo || 0;
+    const _rb = 0.10 * (6 - _am);
+    if (_rb > 0) { mult += _rb; log('    🔧 ' + attacker.name + '【狂暴装填】弹药 ' + _am + '/6，倍率 +' + Math.round(_rb * 100) + '%', 'good'); }
+  }
+  /* v1.2.8 B-36B 空中指挥所（白刃不适用倍率修正） */
+  if (!opts.melee && attacker.nation === 'american' && attacker.key !== 'b36' && state.players[attacker.owner].units.some(x => x.key === 'b36' && !x.dead)) {
+    const _r = Math.floor(globalPhase / 2) + 1; const _air = isAirUnit(target);
+    const _odd = _r % 2 === 1;
+    const _m = _odd ? (_air ? 1.10 : 0.90) : (_air ? 0.90 : 1.10);
+    mult *= _m; log('    ✈ 【空中指挥所】B-36B 生效：倍率 ×' + _m.toFixed(2), 'good');
+  }
+  const targetWasGround = isGroundUnit(target);
+  /* 1.2.7 莱茵女儿 预装填：主动攻击倍率 +50%，攻击后清除 */
+  const hadPreload = attacker.effects.some(e => e.kind === 'preload');
+  if (hadPreload) { mult *= 1.5; }
+  /* 1.2.7 P-61B 夜间战斗机：偶数回合所有技能 +25%，奇数回合 -25% */
+  if (attacker.key === 'p61b') {
+    const _r = Math.floor(globalPhase / 2) + 1;
+    mult *= (_r % 2 === 0) ? 1.25 : 0.75;
+  }
+
+  /* 1.2.6 喀秋莎炮兵校射：上回合未攻击则本次攻击前获得校射+15火力 */
+  const _katRound = Math.floor(globalPhase / 2) + 1;
+  if (attacker.key === 'katyusha' && _katRound >= 2 && !attacker._attackedLastTurn && !attacker._calibGiven && !opts.katyushaSide) {
+    attacker._calibGiven = true;
+    addEffect(attacker, { kind:'校准', expirePhase: globalPhase + 2, name:'炮兵校射' });
+    log(`    ${attacker.name}【炮兵校射】获得【校射】，火力 +15（1回合）`, 'good');
+  }
+  if (attacker.key === 'katyusha' && !opts.katyushaSide) attacker._attackedThisTurn = true;
+  const evKey = (executingUnitId || '') + ':' + (opts.skillId || '');
+
+  /* 1.2.5 计算"不乘成员数"的固定加成 */
+  let baseExtraTotalFP = 0;
+  baseExtraTotalFP += passiveFlatFP(attacker);
+  if (attacker.key === 'flakpz4') {
+    const P = state.players[attacker.owner];
+    const idx = P.units.indexOf(attacker);
+    let frontGerman = 0;
+    for (let i = 0; i < idx; i++) {
+      if (!P.units[i].dead && P.units[i].nation === 'german') frontGerman++;
+    }
+    baseExtraTotalFP += 5 * frontGerman;
+  }
+  if (opts.skillId === 'unionSpear') baseExtraTotalFP += 10;
+  /* 1.2.6 炮兵校射：+15 作为固定加成加在乘积之后，不乘成员数 */
+  if (attacker.key === 'katyusha' && attacker.effects.some(e => e.kind === '校准')) baseExtraTotalFP += 15;
+  if (attacker.key === 't44' && attacker._t44fp) baseExtraTotalFP += attacker._t44fp;
+
+  let totalPotential = 0;
+
+  for (let i = 0; i < attacks; i++) {
+    if (attacker.dead || target.dead) break;
+
+    let perExtra = baseExtraTotalFP;
+    /* v1.2.8 修订版：Ho 229 的【战斗轰炸机】在 La-7【王牌座驾】判定中视为战斗机 */
+    if (attacker.key === 'la7' && isFighterLike(target)) perExtra += 10;
+    if (attacker.key === 'yer2' && target.slot >= 2) perExtra += 10;
+    if (attacker.key === 'churchill' && !isAirUnit(target)) perExtra += 15;
+    /* 1.2.6 十字军王室护卫：单次事件中只接受前两段伤害 */
+    if (target.key === 'crusader') {
+      if (target._hitEvKey !== evKey) { target._hitEvKey = evKey; target._hitCount = 0; }
+      target._hitCount++;
+      if (target._hitCount > 2) { log(`    ${target.name}【王室护卫】仅承受前两段伤害，本段无效`, 'good'); continue; }
+    }
+
+    const { dmg, crit, hiddenReduce, potential } = computeDamage(
+      attacker, target, mult, opts.critBonus || 0, opts.noCrit, isSplash, !isSplash, perExtra, opts.ignoreArmor
+    );
+
+    let note = '';
+    if (crit) note += ' [暴击]';
+    if (hiddenReduce > 0) note += ` [隐匿-${hiddenReduce}]`;
+    if (!isSplash) note += ' [非溅射]';
+    log(`    ${attacker.name} → ${target.name}：${dmg} 伤害${note}`, 'dmg');
+
+    attacker.hidden = 0;
+    applyDamageToUnit(target, dmg, isSplash);
+    /* 1.2.9 特斯拉【EMP】：受到本单位伤害者获得 1 层【麻痹】 */
+    if (attacker.key === 'tesla' && dmg > 0) applyParalyze(target);
+    if (attacker.key === 'conq') attacker._dmgThisTurn = (attacker._dmgThisTurn || 0) + dmg;
+    totalPotential += potential;
+  }
+
+  /* 1.2.9 特斯拉【电流联锁】：主动攻击后对站位 = 目标站位+1 的敌方单位追加一次特殊攻击 */
+  if (attacker.key === 'tesla' && !attacker.dead && !opts.chain && opts.skillId) {
+    const cm = attacker._overload ? 0.5 : 0.25;
+    const extra = aliveUnits(1 - attacker.owner).find(u => u.slot === target.slot + 1) || null;
+    if (extra) {
+      const sd = computeDamage(attacker, extra, cm, 0, true, true, false, 0).dmg;
+      applyDamageToUnit(extra, sd, true);
+      log(`    ⚡ ${attacker.name}【电流联锁】联锁 ${extra.name}：${sd} 伤害（${Math.round(cm * 100)}% 威力，不触发警戒）`, 'dmg');
+      if (extra.dead) { /* 已阵亡则不再结算麻痹 */ } else if (sd > 0) applyParalyze(extra);
+    } else {
+      log(`    ⚡ ${attacker.name}【电流联锁】目标站位+1 无敌人，联锁落空`);
+    }
+  }
+
+  /* 1.2.7 Me 163 火箭截击机：主动攻击后眩晕自身一回合 */
+  if (attacker.key === 'me163' || attacker.key === 'me163j') {
+    attacker._actedActively = true;
+    if (!attacker.dead) { attacker.stunned = true; log('    ' + attacker.name + '【火箭截击机】主动攻击后眩晕自身一回合', 'dmg'); }
+  }
+
+  /* 1.2.6 喀秋莎多管火箭炮：对目标前后各一站位发动15%威力特殊攻击（不触发警戒） */
+  if (attacker.key === 'katyusha' && !attacker.dead && !opts.katyushaSide) {
+    const foeSide = 1 - attacker.owner;
+    for (const off of [-1, 1]) {
+      const extra = aliveUnits(foeSide).find(u => u.slot === target.slot + off);
+      if (!extra) continue;
+      const sd = computeDamage(attacker, extra, 0.15, 0, true, true, false, baseExtraTotalFP).dmg;
+      applyDamageToUnit(extra, sd, true);
+      log(`    ${attacker.name}【多管火箭炮】覆盖 ${extra.name}：${sd} 伤害`, 'dmg');
+    }
+  }
+
+  if (hadPreload) { attacker.effects = attacker.effects.filter(e => e.kind !== 'preload'); }
+  /* 1.2.7 Ar 234B 青色闪电：攻击地面目标后，每个德抑智友军(不含自己)补1点CP，上限3 */
+  if (attacker.key === 'ar234b' && targetWasGround && !attacker.dead) {
+    const nG = state.players[attacker.owner].units.filter(x => !x.dead && x.nation === 'german' && x.id !== attacker.id).length;
+    const gain = Math.min(nG, 3);
+    if (gain > 0) { state.players[attacker.owner].cp += gain; log('    ✈ ' + attacker.name + '【青色闪电】恢复 ' + gain + ' 点 CP', 'good'); }
+  }
+  if (!stealth && target.id !== attacker.id && BOX_UNITS.has(target.key) && !target.dead) combatBox(target, attacker);
+  if (!opts.melee && target.id !== attacker.id) reflectArmor(target, attacker, totalPotential);
+  if (!stealth) {
+    checkVigilance(attacker);
+    checkStrategicCruise(attacker, target);
+    checkIs4Guard(attacker, target);
+    checkLofty(attacker, target);
+  }
+  /* 1.2.7 防空哨戒（后手警戒）：敌方空中单位攻击时，守方带哨戒的防空炮后手反击（每名攻击者一次） */
+  if (opts.skillId && isAirUnit(attacker) && !stealth) {
+    for (const aa of state.players[1 - attacker.owner].units) {
+      if (aa.dead || aa.id === attacker.id) continue;
+      const e = aa.effects.find(x => x.kind === 'aaReactive' && globalPhase >= x.activeFrom && globalPhase < x.expirePhase);
+      if (!e) continue;
+      if (!e._firedOn) e._firedOn = new Set();
+      if (e._firedOn.has(attacker.id)) continue;
+      e._firedOn.add(attacker.id);
+      log('    🎯 ' + aa.name + '【防空哨戒】后手警戒 ' + attacker.name, 'hl');
+      const d0 = counterStrike(aa, attacker, 1.0, false);
+      log('      ' + aa.name + ' → ' + attacker.name + '：' + d0 + ' 伤害（非溅射）', 'dmg');
+      if (attacker.dead) break;
+    }
+  }
+
+  attacker.baseFP = oldBaseFP;
+  renderAll();
+}
+
+/* =========================================================
+   回合流程
+   ========================================================= */
+/* =========================================================
+   白刃战（v1.2.8）
+   仅两单位间进行；发动方先攻，被白刃方反击，循环直到一方阵亡。
+   倍率：火炮/轰炸机 0%、攻击机 50%、歼击车 75%、坦克/战斗机 100%。
+   过护甲、过减伤类被动，但不过反伤类被动，且不触发任何警戒。
+   ========================================================= */
+const MELEE_MULT = { artillery: 0, bomber: 0, attacker: 0.5, td: 0.75, tank: 1, fighter: 1 };
+function meleeMult(u) { return (u.category in MELEE_MULT) ? MELEE_MULT[u.category] : 1; }
+function meleeCombat(initiator, target) {
+  if (!initiator || initiator.dead || !target || target.dead) return;
+  log('    ⚔ 白刃战：' + initiator.name + ' ⇄ ' + target.name, 'hl');
+  const kvs = [initiator, target].filter(u => u.key === 'kv6fm');
+  kvs.forEach(u => u._inMelee = true);
+  const a = initiator, b = target;
+  let guard = 0;
+  while (!a.dead && !b.dead && guard < 300) {
+    guard++;
+    doAttack(a, b, meleeMult(a), { melee: true, noTaunt: true });
+    if (a.dead || b.dead) break;
+    doAttack(b, a, meleeMult(b), { melee: true, noTaunt: true });
+  }
+  kvs.forEach(u => u._inMelee = false);
+  renderAll();
+}
+
+/* v1.2.8 崇山峻岭：对攻击自身或前置友方单位的敌人发动警戒反击（限次） */
+function checkLofty(attacker, target) {
+  if (!attacker || attacker.dead || !target) return;
+  const D = state.players[1 - attacker.owner];
+  for (const u of D.units) {
+    if (u.dead || u.key !== 'shi10') continue;
+    const e = u.effects.find(x => x.kind === 'lofty' && x.usesLeft > 0 &&
+      globalPhase >= (x.activeFrom || 0) && globalPhase < (x.expirePhase || Infinity));
+    if (!e) continue;
+    const guard = (e.guardId != null) ? findUnit(e.guardId) : null;
+    if (target.id === u.id || (guard && !guard.dead && target.id === guard.id)) {
+      e.usesLeft -= 1;
+      log('    🗿 ' + u.name + '【崇山峻岭】警戒反击 ' + attacker.name + '（剩余 ' + e.usesLeft + ' 次）', 'hl');
+      const d = counterStrike(u, attacker, 1.10, false);
+      log('      ' + u.name + ' → ' + attacker.name + '：' + d + ' 伤害（非溅射）', 'dmg');
+      if (attacker.dead) return;
+    }
+  }
+}
+
+function cpIncome(P) {
+  let n = 0;
+  for (const u of P.units) {
+    /* v1.2.8 修订版：已被击毁的单位不再计入 CP（战争巨兽也一样，先判阵亡） */
+    if (u.dead) continue;
+    if (u.warBeast) { n -= 1; continue; }
+    if (u.noCP) continue;
+    if (u.cpValue !== undefined) n += u.cpValue;
+    else if (u.type === 'heavy') n += 1;
+    else n += 2;
+  }
+  let mod = 0;
+  for (const m of P.cpMods) if (globalPhase < m.expirePhase) mod += m.value;
+  return Math.max(0, n + mod);
+}
+
+function cleanupEffects() {
+  for (const P of state.players) {
+    for (const u of P.units) {
+      u.effects = u.effects.filter(e => {
+        if (e.expirePhase !== undefined && globalPhase >= e.expirePhase) return false;
+        return true;
+      });
+    }
+    P.cpMods = P.cpMods.filter(m => globalPhase < m.expirePhase);
+  }
+}
+
+function tickBurn() {
+  for (const P of state.players) {
+    for (const u of P.units) {
+      if (u.dead) continue;
+      const b = u.effects.find(e => e.kind === 'burn');
+      if (!b) continue;
+      const dmg = 10 * b.stacks;
+      log(`    🔥 ${u.name}【燃烧 II】受到 ${dmg} 伤害`, 'dmg');
+      applyDamageToUnit(u, dmg, true);
+      if (u.dead) continue;
+      b.stacks -= 1;
+      if (b.stacks <= 0) { u.effects = u.effects.filter(e => e !== b); log(`      ${u.name} 燃烧标记移除`); }
+    }
+  }
+}
+
+function startTurn(pi) {
+  globalPhase++;
+  currentPlayer = pi;
+  if (pi === 0 && globalPhase >= 2) tickBurn();
+  vigilanceFired = false;
+  selectedSkill = null;
+  /* v1.2.10 特斯拉【过载】：状态由效果计时决定，到期自动失效 */
+  for (const uu of state.players[0].units.concat(state.players[1].units)) {
+    if (uu._overload) uu._overload = uu.effects.some(e => e.kind === 'overload' && globalPhase < (e.expirePhase || Infinity));
+  }
+  const P = state.players[pi];
+
+  /* v1.2.10 E 25【超轻型车体】：每次回合开始（无论敌我）获得【隐匿 I】，不叠加 */
+  for (const u of state.players[0].units.concat(state.players[1].units)) {
+    if (!u.dead && u.key === 'e25' && u.hidden < 1) {
+      u.hidden = 1;
+      log(`    🌫 ${u.name}【超轻型车体】获得【隐匿 I】`, 'good');
+    }
+  }
+  /* v1.2.10 光学测距仪：友方回合开始时，为所有敌方存活单位挂上【测距中】 */
+  if (P.units.some(u => !u.dead && OPTIC_UNITS.has(u.key))) {
+    for (const t of aliveUnits(1 - pi)) addEffect(t, { kind: 'measuring', expirePhase: Infinity, name: '测距中', neutral: true });
+    log('    📡 【光学测距仪】所有敌方单位获得【测距中】', 'good');
+  }
+  for (const u of P.units) u._actedThisPhase = false;
+
+  for (const u of P.units) {
+    if (u.dead) continue;
+    u.ap = Math.min(u.ap + 1, u.maxAP);
+    /* 1.2.5 M26 补给路线：额外 +1 AP（不受 maxAP 限制） */
+    if (u.key === 'm26') {
+      u.ap += 1;
+      log(`    ⚙ ${u.name}【补给路线】额外回复 1 AP`, 'good');
+    }
+    u.flagTriggered = false;
+    if (u.key === 'me163' || u.key === 'me163j') u._actedActively = false;
+    if (u.key === 'katyusha') {
+      u._attackedLastTurn = !!u._attackedThisTurn;
+      u._attackedThisTurn = false;
+      u._calibGiven = false;
+    }
+  }
+  const inc = cpIncome(P);
+  P.cp += inc;
+  cleanupEffects();
+
+  for (const u of P.units) {
+    if (u.key === 'conq' && !u.dead) {
+      const prev2 = (u._dmgHist || []).slice(-2).reduce((a, b) => a + b, 0);
+      const bonus = Math.floor(prev2 * 0.5);
+      if (bonus > 0) { addEffect(u, { kind: 'fpFlat', value: bonus, expirePhase: globalPhase + 2, name: '厚积薄发' }); log('    🎖 ' + u.name + '【厚积薄发】火力 +' + bonus + '（1回合）', 'good'); }
+    }
+  }
+
+  for (const u of P.units) {
+    if (u.key === 'm4a4' && !u.dead) {
+      u.assemblyTick = (u.assemblyTick || 0) + 1;
+      if (u.assemblyTick >= 3 && u.hp < u.maxHP) {
+        const perMember = u.maxHP / u.maxMembers;
+        const healed = healUnit(u, perMember);
+        u.assemblyTick = 0;
+        if (healed > 0) log('    M4A4【流水线生产】恢复 ' + healed + ' 点血量', 'good');
+      }
+    }
+  }
+  if ((globalPhase - pi) % 4 === 0) {
+    for (const u of P.units) {
+      if (u.key === 'il2m3' && !u.dead && u.hp < u.maxHP) {
+        const healed = healUnit(u, 10);
+        if (healed > 0) {
+          addEffect(u, { kind:'armor', value:10, expirePhase: globalPhase + 4, name:'面包与空气' });
+          log(`    🍞 ${u.name}【面包与空气】回复 ${healed} HP，装甲 +10（2回合）`, 'good');
+        }
+      }
+    }
+  }
+
+  for (const u of P.units) {
+    if (u.key === 't3485' && !u.dead) {
+      const sovietCount = P.units.filter(x => !x.dead && x.nation === 'soviet').length;
+      if (sovietCount >= 2) {
+        addEffect(u, { kind:'armor', value:10, expirePhase: globalPhase + 2, name:'中流砥柱' });
+        log(`    🛡 ${u.name}【中流砥柱】装甲 +10（1回合）`, 'good');
+      }
+    }
+  }
+
+  for (const u of P.units) {
+    if (u.key === 'shi10' && !u.dead && !u._actedActiveLastRound) {
+      const h = healUnit(u, 10);
+      addEffect(u, { kind: 'armor', value: 10, expirePhase: globalPhase + 2, name: '不动如山' });
+      log('    🗿 ' + u.name + '【不动如山】上回合未主动攻击：恢复 ' + h + ' HP，装甲 +10（1回合）', 'good');
+    }
+  }
+  log(`═══ 第 ${Math.floor(globalPhase / 2) + 1} 回合 · 玩家 ${pi + 1} 行动阶段（CP +${inc}）═══`, 'hl');
+  renderAll();
+}
+
+async function executeTurn(pi) {
+  const P = state.players[pi];
+  log(`── 玩家 ${pi + 1} 指令执行阶段 ──`, 'hl');
+  await sleep(350);
+
+  /* 1.2.5 AP 快照：供 Spitfire 被动判定 */
+  for (const u of P.units) {
+    u._apBefore = u.ap;
+  }
+
+  /* 1.2.4 火箭助推：Me 262A 总是优先行动 */
+  const ordered = [...P.units];
+  ordered.sort((a, b) => {
+    const aMe = (a.key === 'me262' && !a.dead) ? 0 : 1;
+    const bMe = (b.key === 'me262' && !b.dead) ? 0 : 1;
+    if (aMe !== bMe) return aMe - bMe;
+    return a.slot - b.slot;
+  });
+
+  for (const u of ordered) {
+    if (u.dead) continue;
+    if (u.stunned) {
+      /* 1.2.9：支持多回合眩晕（BZ-176 自动装弹机为 2 回合） */
+      u._stunTurns = (u._stunTurns || 1) - 1;
+      if (u._stunTurns <= 0) { u.stunned = false; u._stunTurns = 0; }
+      log(`  ${u.name} 处于【眩晕】，跳过行动${u.stunned ? '（剩余 ' + u._stunTurns + ' 回合）' : ''}`);
+      executingUnitId = u.id;
+      renderAll();
+      showBanner(u.name, '眩晕 · 跳过行动');
+      await sleep(700);
+      hideBanner();
+      executingUnitId = null;
+      renderAll();
+      await sleep(150);
+      continue;
+    }
+    const order = P.orders.find(o => o.unitId === u.id);
+    if (!order) continue;
+
+    executingUnitId = u.id;
+    u._actedThisPhase = true;   /* v1.2.10：供【光学测距仪】判定「本回合是否行动过」 */
+    renderAll();
+    const S = SKILLS[order.skillId];
+    showBanner(u.name, S.name);
+    await sleep(650);
+
+    aaPatrolPre(1 - pi, u);
+    renderAll();
+    if (u.dead) {
+      log(`  ${u.name} 在行动前被防空哨戒击毁，指令未能执行`);
+      hideBanner();
+      executingUnitId = null;
+      renderAll();
+      await sleep(180);
+      continue;
+    }
+
+    if (checkBritishWings(1 - pi, u)) {
+      renderAll();
+      hideBanner();
+      executingUnitId = null;
+      renderAll();
+      await sleep(180);
+      continue;
+    }
+
+    interceptPre(1 - pi, u);
+    renderAll();
+    if (u.dead) {
+      log(`  ${u.name} 在行动前被拦截击毁，指令未能执行`);
+      hideBanner();
+      executingUnitId = null;
+      renderAll();
+      await sleep(180);
+      continue;
+    }
+    executeOrder(u, order);
+    interceptPost(1 - pi, u);
+    renderAll();
+    if (checkGameOver()) { executingUnitId = null; renderAll(); return; }
+
+    await sleep(420);
+    hideBanner();
+    executingUnitId = null;
+    renderAll();
+    await sleep(180);
+  }
+
+  for (const u of P.units) {
+    if (u.key === 'conq') { u._dmgHist = (u._dmgHist || []); u._dmgHist.push(u._dmgThisTurn || 0); if (u._dmgHist.length > 4) u._dmgHist.shift(); u._dmgThisTurn = 0; }
+    if (u.key === 'shi10') { u._actedActiveLastRound = !!u._actedActiveThisRound; u._actedActiveThisRound = false; }
+  }
+  /* 1.2.7 Me 163 要地防空：友方回合结束若本回合未主动攻击，则对最靠前敌方空军发动一次特殊攻击 */
+  for (const u of P.units) {
+    if ((u.key === 'me163' || u.key === 'me163j') && !u.dead && !u._actedActively) {
+      const foe = aliveUnits(1 - pi).filter(isAirUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (foe) {
+        const mult = 0.75 + (u._fuelBoost ? 0.75 : 0);
+        const r = computeDamage(u, foe, mult, 0, true, false, true, 0, false);
+        applyDamageToUnit(foe, r.dmg, false);
+        log('    🚀 ' + u.name + '【要地防空】特殊攻击 ' + foe.name + '：' + r.dmg + ' 伤害（非溅射，不触发反伤/警戒）', 'dmg');
+        if (checkGameOver()) { renderAll(); }
+      }
+    }
+  }
+  /* v1.2.8 修订版：【燃料装填】的加成只在当回合有效，无论是否触发【要地防空】都要清空 */
+  for (const u of P.units) {
+    if (u.key === 'me163' || u.key === 'me163j') u._fuelBoost = false;
+  }
+  /* 1.2.9 / 1.2.10 自动装弹机：待发弹归零的效果统一在回合结束时结算 */
+  for (const u of P.units) {
+    const cfg = AMMO_UNITS[u.key];
+    if (!cfg || u.dead || !u._ammoStunPending) continue;
+    u._ammoStunPending = false;
+    u._ammo = cfg.max;
+    stunUnit(u, cfg.stun, true);
+    log('    🎯 ' + u.name + '【自动装弹机】待发弹耗尽：眩晕自身 ' + cfg.stun + ' 回合，【待发弹】补满（' + cfg.max + ' 层）', 'dmg');
+  }
+  /* v1.2.10 光学测距仪：本方回合结束时，由敌方的测距仪逐单位判定 */
+  for (const j of aliveUnits(1 - pi)) {
+    if (!OPTIC_UNITS.has(j.key)) continue;
+    for (const t of aliveUnits(pi)) {
+      if (!t._actedThisPhase) addEffect(t, { kind: 'measured', expirePhase: Infinity, name: '已测距', neutral: true });
+      else t.effects = t.effects.filter(e => e.kind !== 'measuring' && e.kind !== 'measured');
+    }
+    log('    📡 【光学测距仪】完成本回合判定', 'good');
+    break;
+  }
+  P.orders = [];
+  for (const u of state.players[1 - pi].units) u.vigilance = false;
+  executingUnitId = null;
+  renderAll();
+}
+
+function aaPatrolPre(defenderSide, actor) {
+  if (!isAirUnit(actor)) return;
+  const opp = state.players[defenderSide];
+  for (const aa of opp.units) {
+    if (aa.dead) continue;
+    const e = aa.effects.find(x => x.kind === 'aaPatrol' && globalPhase >= x.activeFrom && globalPhase < x.expirePhase);
+    if (e && !actor.dead) {
+      log(`    🎯 ${aa.name}【防空哨戒】警戒攻击 ${actor.name}`, 'hl');
+      const dmg = counterStrike(aa, actor, 1.0, false);
+      log(`      ${aa.name} → ${actor.name}：${dmg} 伤害（非溅射）`, 'dmg');
+    }
+  }
+}
+
+function doInterceptStrike(it, actor) {
+  if (!it || it.dead || !actor || actor.dead) return;
+  log(`    ✈ ${it.name}【超视距截击】警戒反击 ${actor.name}`, 'hl');
+  const dmg = counterStrike(it, actor, 1.25, false);
+  log(`      ${it.name} → ${actor.name}：${dmg} 伤害（非溅射）`, 'dmg');
+}
+function interceptPre(defenderSide, actor) {
+  const opp = state.players[defenderSide];
+  for (const it of opp.units) {
+    if (it.dead) continue;
+    const e = it.effects.find(x => x.kind === 'intercept' && globalPhase >= x.activeFrom && globalPhase < x.expirePhase);
+    if (e && it.slot <= actor.slot) doInterceptStrike(it, actor);
+  }
+}
+function interceptPost(defenderSide, actor) {
+  const opp = state.players[defenderSide];
+  for (const it of opp.units) {
+    if (it.dead) continue;
+    const e = it.effects.find(x => x.kind === 'intercept' && globalPhase >= x.activeFrom && globalPhase < x.expirePhase);
+    if (e && it.slot > actor.slot) doInterceptStrike(it, actor);
+  }
+}
+
+/* =========================================================
+   指令执行
+   ========================================================= */
+function pickTarget(attacker, target) {
+  if (!target || target.dead) return null;
+  const taunt = findTaunt(1 - attacker.owner);
+  if (taunt) return taunt;
+  return target;
+}
+
+function executeOrder(unit, order) {
+  unit._is4TriggeredFor = new Map();   /* 1.2.5：重置本次行动 IS-4 警戒记录 */
+  /* v1.2.8 修订版：KV-6FM 的技能冷却在技能真正执行时才写入（取消指令不触发） */
+  if (unit.key === 'kv6fm') {
+    unit._skillLock = unit._skillLock || {};
+    unit._skillLock[order.skillId] = globalPhase + 6;
+  } else if (unit.key === 'ho229' && (order.skillId === 'stealthRaid' || order.skillId === 'deathScythe')) {
+    /* 1.2.10：Ho 229 两个专属技能 +1 回合冷却（取消指令不触发） */
+    unit._skillLock = unit._skillLock || {};
+    unit._skillLock[order.skillId] = globalPhase + 4;
+  }
+  const S = SKILLS[order.skillId];
+  log(`▶ ${unit.name} 执行【${S.name}】`, 'hl');
+  const rawTarget = order.targetId ? findUnit(order.targetId) : null;
+  const atkOpts = { skillId: order.skillId };
+
+  switch (order.skillId) {
+    case 'empireSunset': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('  x 无有效目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, front, 1.50, atkOpts);
+      if (front.dead) {
+        const nxt = aliveUnits(1 - unit.owner)[0];
+        if (nxt && !nxt.dead) doAttack(unit, nxt, 1.00, atkOpts);
+      }
+      break;
+    }
+    case 'freedomCall': {
+      const allies = aliveUnits(unit.owner).filter(u => u.nation === 'american');
+      for (const a of allies) {
+        /* 1.2.9【战狠】：拒绝接受团队增益（含治疗） */
+        if (a.teamBuffImmune) { log(`    🛡 ${a.name}【战狠】拒绝接受【自由在召唤】`, 'good'); continue; }
+        addEffect(a, { kind: 'armor', value: 15, expirePhase: globalPhase + 2, name: '自由在召唤', fromAlly: true });
+        healUnit(a, 20);
+        addEffect(a, { kind: 'costReduce', activeFrom: globalPhase, expirePhase: globalPhase + 2, name: '自由在召唤', fromAlly: true });
+      }
+      if (unit.key === 'm4a4') unit.assemblyTick = (unit.assemblyTick || 0) + 1;
+      log('    自由在召唤：所有友方漂亮国单位 +15装甲 +20HP，技能AP/CP消耗-1（1回合）', 'good');
+      break;
+    }
+    case 'heavyKill': {
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : frontEnemy(unit.owner);
+      if (t && !isGroundUnit(t)) t = null;
+      if (!t) { log('  x 无有效地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.50, atkOpts);
+      addEffect(unit, { kind: 'fpPerMember', value: -10, name: '重炮过热' });
+      log('    T28 重炮过热：永久 -10 火力（本局有效）', 'dmg');
+      break;
+    }
+    case 'barrage': {
+      let t = pickTarget(unit, rawTarget);
+      if (!t) { log('  x 无有效目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const spent = unit.ap;
+      unit.ap = 0;
+      const mult = 1.0 + spent * 0.10;
+      const ob = unit.baseFP;
+      unit.baseFP += 10;
+      doAttack(unit, t, mult, atkOpts);
+      unit.baseFP = ob;
+      log('    火力倾泻：消耗 ' + spent + ' AP，倍率 ' + Math.round(mult * 100) + '%，临时火力+10', 'hl');
+      break;
+    }
+
+    case 'ambush':
+      /* 1.2.9 隐匿埋伏：清除自身所有【标记】并获得【隐匿 I】；若已有【隐匿 I】，改为获得【隐匿 II】 */
+      unit.effects = unit.effects.filter(e => e.kind !== 'mark');
+      if (unit.hidden >= 1) {
+        unit.hidden = 2;
+        log('    清除自身【标记】，【隐匿 I】提升为【隐匿 II】（受伤 -10%，免疫【标记】，广域攻击不会波及）', 'good');
+      } else {
+        unit.hidden = 1;
+        log('    清除自身【标记】，获得【隐匿 I】（受伤 -10%）', 'good');
+      }
+      break;
+
+    case 'guerrilla': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.0, atkOpts);
+      if (!unit.dead && !t.dead) { applyMark(t); log(`    ${t.name} 被【标记】`, 'good'); }
+      break;
+    }
+
+    case 'closeBombard': {
+      let t = pickTarget(unit, rawTarget);
+      if (!t) t = frontEnemy(unit.owner);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.0, atkOpts);
+      break;
+    }
+
+    case 'holdFast':
+      addEffect(unit, { kind:'armor', value:20, expirePhase: globalPhase + 2, name:'严防死守' });
+      log('    装甲 +20（持续到下个友方回合开始）', 'good');
+      break;
+
+    case 'vigilance':
+      unit.vigilance = true;
+      log('    进入【警戒】状态，将反击第一个发动攻击的敌人', 'good');
+      break;
+
+    case 'suppression': {
+      const targets = aoeCandidates(aliveUnits(1 - unit.owner).sort((a, b) => a.slot - b.slot)).slice(0, 3);
+      if (targets.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      const sm = unit.key === 'katyusha' ? 0.75 : 0.5;
+      for (const t of targets) if (!t.dead) doAttack(unit, t, sm, { ...atkOpts, noTaunt: true });
+      for (const t of targets) if (!t.dead) addEffect(t, { kind:'fpPerMember', value:-10, expirePhase: globalPhase + 4, name:'火力压制' });
+      log('    敌方前排 ' + targets.length + ' 个单位火力 -10（2回合）', 'good');
+      break;
+    }
+
+    case 'emergencyShot': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, front, 0.75, atkOpts);
+      break;
+    }
+
+    case 'scout': {
+      if (!rawTarget || rawTarget.dead) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      applyMark(rawTarget);
+      addEffect(rawTarget, { kind:'vuln', value:20, activeFrom: globalPhase + 2, expirePhase: globalPhase + 4, name:'索敌' });
+      log(`    ${rawTarget.name} 被【标记】，下一个友方回合受到伤害 +20`, 'good');
+      break;
+    }
+
+    case 'diveBomb': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.0, atkOpts);
+      if (!unit.dead && !t.dead) {
+        addEffect(t, { kind:'fpPerMember', value:-10, expirePhase: globalPhase + 2, name:'俯冲轰炸' });
+        log(`    ${t.name} 火力 -10（下个敌方回合）`, 'good');
+      }
+      break;
+    }
+
+    case 'screamDeath': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      /* 1.2.10：改为 1 次 100% 威力非溅射攻击（眩晕保留） */
+      doAttack(unit, t, 1.0, atkOpts);
+      if (!unit.dead && !t.dead) { stunUnit(t, 1, false); log(`    ${t.name} 被【眩晕】！`, 'good'); }
+      break;
+    }
+
+    case 'fatherHammer': {
+      const targets = aliveUnits(1 - unit.owner)
+        .filter(u => isGroundUnit(u) && isMarked(u))
+        .sort((a, b) => a.slot - b.slot)
+        .slice(0, 3);
+      if (targets.length === 0) { log('    ⚠ 没有被【标记】的敌方地面单位', 'dmg'); break; }
+      for (const t of targets) if (!t.dead) doAttack(unit, t, 1.25, { ...atkOpts, noTaunt: true });
+      break;
+    }
+
+    case 'shockBombard': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 0.75, atkOpts);
+      if (!unit.dead && !t.dead) {
+        addEffect(t, { kind:'armor', value:-10, expirePhase: globalPhase + 4, name:'震慑炮击' });
+        addEffect(t, { kind:'fpPerMember', value:-10, expirePhase: globalPhase + 4, name:'震慑炮击' });
+        log(`    ${t.name} 装甲 -10，火力 -10（2回合，可叠加）`, 'good');
+      }
+      break;
+    }
+
+    case 'tacticalDefense':
+      addEffect(unit, { kind:'armor', value:25, expirePhase: globalPhase + 2, name:'战术防卫' });
+      addEffect(unit, { kind:'taunt', expirePhase: globalPhase + 2, name:'战术防卫' });
+      log('    装甲 +25，并获得【嘲讽】（下个敌方回合强制吸引单体攻击）', 'good');
+      break;
+
+    case 'armorTorrent': {
+      const healed = healUnit(unit, 25);
+      addEffect(unit, { kind:'fpPerMember', value:15, expirePhase: globalPhase + 4, name:'装甲洪流' });
+      addEffect(unit, { kind:'armor', value:15, expirePhase: globalPhase + 4, name:'装甲洪流' });
+      log(`    回复 ${healed} HP；火力 +15（每成员），装甲 +15（2回合）`, 'good');
+      break;
+    }
+
+    case 'blitzPioneer': {
+      const targets = aliveUnits(1 - unit.owner);
+      if (targets.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      for (const t of targets) {
+        applyShortMark(t);
+        addEffect(t, { kind:'armor', value:-10, expirePhase: globalPhase + 2, name:'闪击先驱' });
+      }
+      log('    所有敌方单位获得短【标记】和 -10 装甲（1回合）', 'good');
+      break;
+    }
+
+    case 'highSearch':
+      addEffect(unit, { kind:'armor', value:10, expirePhase: globalPhase + 2, name:'高空搜寻' });
+      addEffect(unit, { kind:'fpPerMember', value:10, expirePhase: globalPhase + 2, name:'高空搜寻' });
+      addEffect(unit, { kind:'freeSkills', activeFrom: globalPhase + 2, expirePhase: globalPhase + 4, name:'高空搜寻' });
+      log('    获得 +10装甲 +10火力（1回合）；下回合技能 AP=0、CP-2', 'good');
+      break;
+
+    case 'flameLizard': {
+      const alive = aoeCandidates(aliveUnits(1 - unit.owner));
+      if (alive.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      let targets;
+      if (alive.length >= 2) targets = [alive[0], alive[1]];
+      else targets = [alive[0], alive[0]];
+      for (const t of targets) {
+        if (unit.dead) break;
+        if (t.dead) continue;
+        const mult = isMarked(t) ? 1.25 : 1.0;
+        doAttack(unit, t, mult, { ...atkOpts, noTaunt: true });
+      }
+      break;
+    }
+
+    case 'deterBombard': {
+      const alive = aoeCandidates(aliveUnits(1 - unit.owner)).slice(0, 2);
+      if (alive.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      for (const t of alive) if (!unit.dead && !t.dead) doAttack(unit, t, 0.75, { ...atkOpts, noTaunt: true });
+      for (const t of alive) if (!t.dead) addEffect(t, { kind:'fpPerMember', value:-15, expirePhase: globalPhase + 2, name:'威慑轰炸' });
+      log('    前2个敌方单位受到威慑轰炸，火力 -15（1回合）', 'good');
+      break;
+    }
+
+    case 'strategicCruise':
+      addEffect(unit, { kind:'armor', value:10, expirePhase: globalPhase + 2, name:'战略巡航' });
+      addEffect(unit, { kind:'strategicCruise', expirePhase: globalPhase + 2, name:'战略巡航' });
+      log('    装甲 +10，获得【战略巡航】反击（1回合，可无限次反击）', 'good');
+      break;
+
+    case 'armedTest':
+      addEffect(unit, { kind:'armor', value:15, expirePhase: globalPhase + 4, name:'武装测试' });
+      addEffect(unit, { kind:'fpFlat', value:10, expirePhase: globalPhase + 4, name:'武装测试' });
+      log(`    ${unit.name}【武装测试】装甲 +15、火力 +10（2回合）`, 'good');
+      break;
+
+    case 'veteranCore': {
+      const before = unit.effects.length;
+      unit.effects = unit.effects.filter(e => !isDebuff(e));
+      addEffect(unit, { kind:'armor', value:20, expirePhase: globalPhase + 4, name:'老牌中坚' });
+      log(`    ${unit.name}【老牌中坚】清除 ${before - unit.effects.length + 1} 项负面效果，装甲 +20（2回合）`, 'good');
+      break;
+    }
+
+    case 'bunkerKiller': {
+      const foes = aoeCandidates(aliveUnits(1 - unit.owner));
+      if (foes.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      for (let i = 0; i < Math.min(2, foes.length); i++) { if (!unit.dead && !foes[i].dead) doAttack(unit, foes[i], 1.20, atkOpts); }
+      if (!unit.dead) { unit.stunned = true; log(`    ${unit.name} 因【碉堡杀手】眩晕一回合`, 'dmg'); }
+      break;
+    }
+
+    case 'doomWeapon': {
+      const targets = aoeCandidates(aliveUnits(1 - unit.owner));
+      if (targets.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      for (const t of targets.slice(0, 3)) if (!unit.dead && !t.dead) doAttack(unit, t, 1.25, { ...atkOpts, noTaunt: true });
+      addEffect(unit, { kind:'fpPerMember', value:-40, expirePhase: globalPhase + 4, name:'末日兵器' });
+      log('    自身火力 -40（2回合，可叠加）', 'dmg');
+      break;
+    }
+
+    case 'blackDeath': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 0.85, atkOpts);
+      if (!unit.dead && !t.dead) {
+        t.effects = t.effects.filter(e => !isBuffEffect(e));
+        t.hidden = 0;
+        log(`    ${t.name} 的所有增益效果被移除`, 'good');
+      }
+      const enemy = 1 - unit.owner;
+      state.players[enemy].cpMods.push({ value:-1, expirePhase: globalPhase + 3 });
+      log(`    玩家 ${enemy + 1} 的 CP 恢复 -1（2回合）`, 'good');
+      break;
+    }
+
+    case 'ourMotherland': {
+      const allies = aliveUnits(unit.owner).filter(u => u.nation === 'soviet');
+      for (const a of allies) {
+        /* 1.2.9【战狠】：拒绝接受团队增益（含治疗） */
+        if (a.teamBuffImmune) { log(`    🛡 ${a.name}【战狠】拒绝接受【我们的祖国】`, 'good'); continue; }
+        addEffect(a, { kind:'fpFlat', value:10, expirePhase: globalPhase + 4, name:'我们的祖国', fromAlly: true });
+        addEffect(a, { kind:'armor', value:10, expirePhase: globalPhase + 4, name:'我们的祖国', fromAlly: true });
+        healUnit(a, 15);
+      }
+      log(`    所有友方毛熊单位获得 +10火力 +10装甲（2回合，可叠加，火力不乘成员数）`, 'good');
+      break;
+    }
+
+    case 'pantherHunt': {
+      /* 1.2.10：可自选「敌方前 3 个地面单位」中的 1 个 */
+      const front3 = getValidTargets(unit, 'pantherHunt');
+      let t = (rawTarget && !rawTarget.dead && front3.some(x => x.id === rawTarget.id)) ? rawTarget : null;
+      if (!t) t = front3[0] || null;
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const mult = Math.min(1.0 + 0.5 * unit.hidden, 2.0);
+      log(`    【豹的狩猎】隐匿 ${unit.hidden} 层，倍率 ${Math.round(mult * 100)}%`);
+      doAttack(unit, t, mult, atkOpts);
+      break;
+    }
+
+    case 'highSpeedBomb': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      log(`    【高速轰炸】当前威力 ${Math.round(unit.fastBombMult*100)}%`);
+      doAttack(unit, t, unit.fastBombMult, atkOpts);
+      unit.fastBombMult = Math.max(0.60, unit.fastBombMult - 0.20);
+      log(`      本技能威力永久降至 ${Math.round(unit.fastBombMult*100)}%`, 'hl');
+      break;
+    }
+
+    case 'purifyingFire': {
+      const alive = aoeCandidates(aliveUnits(1 - unit.owner));
+      const targets = alive.slice(0, 3);
+      if (targets.length === 0) { log('    ⚠ 没有目标', 'dmg'); break; }
+      for (const t of targets) if (!unit.dead && !t.dead) doAttack(unit, t, 0.75, { ...atkOpts, noTaunt: true });
+      for (const t of targets) {
+        if (t.dead) continue;
+        const ex = t.effects.find(e => e.kind === 'burn');
+        if (ex) ex.stacks = Math.max(ex.stacks, 2);
+        else addEffect(t, { kind:'burn', stacks:2, name:'燃烧 II' });
+        log(`    ${t.name} 被【燃烧 II】`, 'good');
+      }
+      break;
+    }
+
+    case 'quakeFourSeas': {
+      const enemies = aoeCandidates(aliveUnits(1 - unit.owner));
+      const n = enemies.length;
+      for (const t of enemies) {
+        addEffect(t, { kind:'fpFlat', value:-5, expirePhase: globalPhase + 4, name:'威震八荒' });
+        addEffect(t, { kind:'armor', value:-5, expirePhase: globalPhase + 4, name:'威震八荒' });
+      }
+      addEffect(unit, { kind:'fpFlat', value:5 * n, expirePhase: globalPhase + 4, name:'威震八荒' });
+      addEffect(unit, { kind:'armor', value:5 * n, expirePhase: globalPhase + 4, name:'威震八荒' });
+      const qh = healUnit(unit, 10);
+      log(`    敌方 ${n} 个单位 火力/装甲 -5；自身 火力/装甲 +${5 * n}、恢复 ${qh} HP（2回合）`, 'good');
+      break;
+    }
+
+    case 'annihilateSnipe': {
+      /* 1.2.10：随机命中一个被【标记】的敌方目标；没有则打空（AP/CP 已消耗） */
+      const marked = aliveUnits(1 - unit.owner).filter(isMarked);
+      if (marked.length === 0) { log('    ⚠ 场上没有被【标记】的敌方单位，【歼灭狙击】打空（AP/CP 已消耗）', 'dmg'); toast('打空：没有被标记的目标'); break; }
+      const t = marked[Math.floor(Math.random() * marked.length)];
+      log(`    🎯 【歼灭狙击】随机命中 ${t.name}`, 'hl');
+      doAttack(unit, t, 1.25, atkOpts);
+      break;
+    }
+
+    case 'breakAssault': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, front, 0.75, atkOpts);
+      if (!unit.dead && !front.dead) {
+        addEffect(front, { kind:'fpFlat', value:-10, expirePhase: globalPhase + 4, name:'破阵强击' });
+        addEffect(front, { kind:'armor', value:-5, expirePhase: globalPhase + 4, name:'破阵强击' });
+        log(`    ${front.name} 火力 -10，装甲 -5（2回合）`, 'good');
+      }
+      break;
+    }
+
+    case 'apocalypse': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, front, 1.75, atkOpts);
+      if (!unit.dead) { unit.stunned = true; log(`    ${unit.name} 因【炮平四海】眩晕一回合`, 'dmg'); }
+      break;
+    }
+
+    case 'beyondIntercept':
+      addEffect(unit, { kind:'intercept', activeFrom: globalPhase + 1, expirePhase: globalPhase + 2, name:'超视距截击' });
+      log('    【超视距截击】下个敌方回合，将警戒反击每个行动的敌方单位', 'good');
+      break;
+
+    case 'mustKill': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.25, atkOpts);
+      break;
+    }
+
+    /* ===== 防空炮 ===== */
+    case 'aaPatrol':
+      addEffect(unit, { kind:'aaReactive', activeFrom: globalPhase + 1, expirePhase: globalPhase + 2, name:'防空哨戒' });
+      log('    进入【防空哨戒】，下回合敌方空中单位发动攻击时将对其进行后手警戒反击', 'good');
+      break;
+
+    case 'aaBarrage': {
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.0, atkOpts);
+      break;
+    }
+
+    case 'aaEmergency': {
+      const front = aliveUnits(1 - unit.owner).filter(isGroundUnit)[0];
+      if (!front) { log('    ⚠ 没有地面目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const oldFP = unit.baseFP;
+      unit.baseFP -= 10;
+      doAttack(unit, front, 0.75, atkOpts);
+      unit.baseFP = oldFP;
+      break;
+    }
+
+    case 'zsuspecial': {
+      const front = aliveUnits(1 - unit.owner).filter(isGroundUnit)[0];
+      if (!front) { log('    ⚠ 没有地面目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      addEffect(front, { kind:'armor', value:-10, expirePhase: globalPhase + 2, name:'天启已至' });
+      doAttack(unit, front, 1.25, atkOpts);
+      if (!front.dead && (front.type === 'light' || front.type === 'medium')) {
+        doAttack(unit, front, 1.25, atkOpts);
+      }
+      break;
+    }
+
+    /* ===== 1.2.4 新技能 ===== */
+    case 'scoutZone': {
+      /* 1.2.5：只标记目标与它身后的一个敌方单位 */
+      const t = pickTarget(unit, rawTarget);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const enemies = aliveUnits(1 - unit.owner);
+      const idx = enemies.indexOf(t);
+      let targets = [t];
+      if (idx >= 0 && idx + 1 < enemies.length) targets.push(enemies[idx + 1]);
+      for (const x of targets) applyMark(x);
+      log(`    ${targets.map(x => x.name).join('、')} 被【标记】`, 'good');
+      break;
+    }
+    case 'groundStrafe': {
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : null;
+      if (!t) t = aliveUnits(1 - unit.owner).filter(isGroundUnit)[0];
+      if (!t) { log('    ⚠ 没有地面目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 0.75, atkOpts);
+      break;
+    }
+    case 'energyHunt': {
+      let t = (rawTarget && !rawTarget.dead && isAirUnit(rawTarget)) ? rawTarget : null;
+      if (!t) t = aliveUnits(1 - unit.owner).filter(isAirUnit)[0];
+      if (!t) { log('    ⚠ 没有空中目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 0.75, atkOpts);
+      if (!unit.dead && !t.dead) doAttack(unit, t, 0.75, atkOpts);
+      break;
+    }
+    case 'britishWings':
+      addEffect(unit, { kind:'britishWings', activeFrom: globalPhase + 1, expirePhase: globalPhase + 2, used:false, name:'不列颠之翼' });
+      log('    【不列颠之翼】下个敌方回合，第一个行动的敌方空军将行动失效并受警戒攻击', 'good');
+      break;
+    case 'shatterBarrage': {
+      let t = (rawTarget && !rawTarget.dead && isAirUnit(rawTarget)) ? rawTarget : null;
+      if (!t) t = aliveUnits(1 - unit.owner).filter(isAirUnit)[0];
+      if (!t) { log('    ⚠ 没有空中目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.5, atkOpts);
+      break;
+    }
+    case 'skyNova': {
+      /* 1.2.7：目标改为任意敌方单位；奇数回合 140% */
+      let t = (rawTarget && !rawTarget.dead) ? rawTarget : frontEnemy(unit.owner);
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const round = Math.floor(globalPhase / 2) + 1;
+      const mult = (round % 2 === 1) ? 1.4 : 1.0;
+      log(`    【天空新星】第 ${round} 回合，倍率 ${Math.round(mult*100)}%`);
+      doAttack(unit, t, mult, atkOpts);
+      break;
+    }
+    case 'allForOne': {
+      addEffect(unit, { kind:'fpFlat', value:10, expirePhase: globalPhase + 2, name:'我为人人' });
+      healUnit(unit, 15);
+      addEffect(unit, { kind:'is4Guard', usesLeft:2, expirePhase: globalPhase + 2, name:'我为人人' });
+      log('    获得 +10 临时火力、+15 HP；获得【我为人人】反击（可触发 2 次，同目标一次）', 'good');
+      break;
+    }
+
+    /* ===== 1.2.5 新技能 ===== */
+    case 'metalStorm': {
+      const airEnemies = aoeCandidates(aliveUnits(1 - unit.owner).filter(isAirUnit)).slice(0, 2);
+      if (airEnemies.length === 0) { log('    ⚠ 没有空中目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      for (const t of airEnemies) if (!unit.dead && !t.dead) doAttack(unit, t, 1.0, { ...atkOpts, noTaunt: true });
+      break;
+    }
+    case 'sovietSky': {
+      const allies = aliveUnits(unit.owner).filter(a => a.nation === 'soviet' && isAirUnit(a));
+      for (const a of allies) {
+        if (a.teamBuffImmune) { log(`    🛡 ${a.name}【战狠】拒绝接受【祖国的天空】`, 'good'); continue; }
+        addEffect(a, { kind:'fpFlat', value:15, expirePhase: globalPhase + 4, name:'祖国的天空', fromAlly: true });
+        addEffect(a, { kind:'armor', value:10, expirePhase: globalPhase + 4, name:'祖国的天空', fromAlly: true });
+      }
+      log(`    ${allies.length} 个友方毛熊空中单位获得 +15火力（不乘成员数）和 +10装甲（2回合）`, 'good');
+      break;
+    }
+    case 'unionSpear': {
+      addEffect(unit, { kind:'fpFlat', value:10, expirePhase: globalPhase + 2, name:'联盟之矛' });
+      const front = aliveUnits(1 - unit.owner).filter(isGroundUnit)[0];
+      if (front) {
+        doAttack(unit, front, 1.2, { ...atkOpts, noTaunt: true });
+      } else {
+        log('    ⚠ 没有地面目标（10 点临时火力已获得）', 'dmg');
+      }
+      unit.unionSpearExtraCP = (unit.unionSpearExtraCP || 0) + 1;
+      log(`    本技能 CP 花费永久 +1（现额外 ${unit.unionSpearExtraCP}）`, 'hl');
+      break;
+    }
+    case 'heavyAssault': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, front, 1.1, atkOpts);
+      unit.heavyAssaultDiscount = (unit.heavyAssaultDiscount || 0) + 1;
+      log(`    本技能 AP/CP 花费永久 -1（现 discount=${unit.heavyAssaultDiscount}）`, 'hl');
+      break;
+    }
+    case 'stealthRaid': {
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(isGroundUnit)[0];
+      if (!t) { log('    ⚠ 没有地面目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.40, atkOpts);
+      if (t.dead) { unit.ap = Math.min(unit.maxAP, unit.ap + 1); log('    目标被消灭，Ho 229 获得 1 点 AP', 'good'); }
+      break;
+    }
+    case 'deathScythe': {
+      let t = (rawTarget && !rawTarget.dead && isAirUnit(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(isAirUnit)[0];
+      if (!t) { log('    ⚠ 没有空中目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.40, atkOpts);
+      if (t.dead) { state.players[unit.owner].cp += 1; log('    目标被消灭，恢复 1 点 CP', 'good'); }
+      break;
+    }
+    case 'nightIntercept': {
+      let t = (rawTarget && !rawTarget.dead && (rawTarget.category === 'bomber' || rawTarget.category === 'attacker')) ? rawTarget : aliveUnits(1 - unit.owner).filter(u => u.category === 'bomber' || u.category === 'attacker')[0];
+      if (!t) { log('    ⚠ 没有轰炸机/攻击机目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.25, atkOpts);
+      break;
+    }
+    case 'royalCharge': {
+      let t = (rawTarget && !rawTarget.dead) ? rawTarget : aliveUnits(1 - unit.owner).slice(0, 2)[0];
+      if (!t) { log('    ⚠ 没有目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      const ob = unit.baseFP; unit.baseFP += 20;
+      log('    【皇家铁骑】本次攻击前临时 +20 火力');
+      doAttack(unit, t, 1.0, atkOpts);
+      unit.baseFP = ob;
+      break;
+    }
+    case 'armedAmbush': {
+      const foes = aliveUnits(1 - unit.owner);
+      if (foes.length < 3) { log('    ⚠ 敌方单位数<3，武装奇袭直接打空（AP/CP 已消耗）', 'dmg'); toast('打空：敌方单位数不足3'); break; }
+      const g = foes.filter(isGroundUnit).sort((a, b) => a.slot - b.slot);
+      const t = g[2];
+      if (!t) { log('    ⚠ 没有第三靠前的地面单位，打空', 'dmg'); toast('打空'); break; }
+      doAttack(unit, t, 1.0, atkOpts);
+      break;
+    }
+    case 'lastSamurai': {
+      const front = aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (!front) { log('    ⚠ 没有地面目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      if (armorOf(front) >= 50) { log('    目标装甲≥50，改为 50% 威力无视装甲攻击', 'hl'); doAttack(unit, front, 0.5, { ...atkOpts, ignoreArmor: true }); }
+      else { doAttack(unit, front, 1.0, atkOpts); }
+      break;
+    }
+    case 'aaSnipeRocket': {
+      let t = (rawTarget && !rawTarget.dead && isAirUnit(rawTarget) && isMarked(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(u => isAirUnit(u) && isMarked(u))[0];
+      if (!t) { log('    ⚠ 没有被标记的敌方空军，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      doAttack(unit, t, 1.5, atkOpts);
+      break;
+    }
+    case 'ammoLoad': {
+      const ex = unit.effects.find(e => e.kind === 'preload');
+      if (ex) ex.expirePhase = globalPhase + 2; else addEffect(unit, { kind: 'preload', expirePhase: globalPhase + 2, name: '预装填' });
+      log('    获得【预装填】：主动攻击倍率 +50%，攻击后清除（1回合）', 'good');
+      break;
+    }
+    case 'ragnarok': {
+      if (!unit.effects.some(e => e.kind === 'preload')) { log('    ⚠ 没有【预装填】，诸神黄昏未能执行（AP/CP 已消耗）', 'dmg'); toast('需要【预装填】'); break; }
+      unit.effects = unit.effects.filter(e => e.kind !== 'preload');
+      const foes = aoeCandidates(aliveUnits(1 - unit.owner).filter(isAirUnit).sort((a, b) => a.slot - b.slot)).slice(0, 2);
+      if (foes.length === 0) { log('    ⚠ 没有空中目标，指令落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：AP/CP 已消耗'); break; }
+      if (foes.some(f => f.type === 'heavy')) { const ob = unit.baseFP; unit.baseFP += 15; log('    目标含重型，临时 +15 火力'); for (const f of foes) if (!unit.dead && !f.dead) doAttack(unit, f, 1.5, { ...atkOpts, noTaunt: true }); unit.baseFP = ob; }
+      else { for (const f of foes) if (!unit.dead && !f.dead) doAttack(unit, f, 1.5, { ...atkOpts, noTaunt: true }); }
+      break;
+    }
+    case 'fuelLoad': {
+      const r = Math.floor(globalPhase / 2) + 1;
+      if (r % 2 === 0) { log('    ⚠ 燃料装填仅奇数回合可用（AP/CP 已消耗）', 'dmg'); break; }
+      unit._fuelBoost = true;
+      log('    【燃料装填】本回合【要地防空】威力 +75%', 'good');
+      break;
+    }
+    /* ===== 1.2.8 新技能 ===== */
+    case 'blitzAssault': {
+      /* 1.2.10：攻击站位最靠前的被【标记】敌方地面单位；没有则打空 */
+      const t = aliveUnits(1 - unit.owner)
+        .filter(u => isGroundUnit(u) && isMarked(u))
+        .sort((a, b) => a.slot - b.slot)[0] || null;
+      if (!t) { log('  x 没有被【标记】的敌方地面单位，【闪电突袭】打空（AP/CP 已消耗）', 'dmg'); toast('打空：没有被标记的地面目标'); break; }
+      meleeCombat(unit, t); break;
+    }
+    case 'mammothTrample': {
+      const t = aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (!t) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      const mult = (t.category === 'tank') ? 1.5 : 0.75;
+      doAttack(unit, t, mult, atkOpts);
+      log('    巨兽践踏：' + t.name + (t.category === 'tank' ? ' 为坦克，倍率 150%' : ' 倍率 75%'), 'hl'); break;
+    }
+    case 'kvMain': {
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (!t) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      let mult = 1.25; if (Math.random() < 0.40) { mult = 0.75; log('    【主炮开火】40% 判定触发，倍率降为 75%', 'dmg'); }
+      doAttack(unit, t, mult, { ...atkOpts, noCrit: true }); break;
+    }
+    case 'kvSec': {
+      const t = frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      const hasT34 = state.players[unit.owner].units.some(x => !x.dead && x.key === 't3485');
+      const mult = hasT34 ? 1.0 : 0.75;
+      doAttack(unit, t, mult, atkOpts);
+      log('    【副炮开火】' + (hasT34 ? '有友方 T-34-85，倍率 100%' : '倍率 75%'), 'hl'); break;
+    }
+    case 'kvRocket': {
+      const targets = aoeCandidates(aliveUnits(1 - unit.owner).sort((a, b) => a.slot - b.slot)).slice(0, 3);
+      if (targets.length === 0) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      for (const t of targets) if (!unit.dead && !t.dead) doAttack(unit, t, 0.75, { ...atkOpts, noTaunt: true });
+      addEffect(unit, { kind: 'fpPerMember', value: -10, expirePhase: globalPhase + 2, name: '火箭炮开火' });
+      log('    【火箭炮开火】自身火力 -10（1回合）', 'dmg'); break;
+    }
+    case 'kvinKick': {
+      let t = (rawTarget && !rawTarget.dead) ? rawTarget : aliveUnits(1 - unit.owner).sort((a, b) => a.slot - b.slot).slice(0, 2)[0];
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      meleeCombat(unit, t); break;
+    }
+    case 'terriblePeace': {
+      const targets = aoeCandidates(aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)).slice(0, 3);
+      if (targets.length === 0) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      for (const t of targets) if (!unit.dead && !t.dead) doAttack(unit, t, 0.5, { ...atkOpts, noTaunt: true });
+      for (const t of targets) if (!t.dead) { if (stunUnit(t, 1, false)) log('    ' + t.name + ' 被【眩晕】（1回合）', 'good'); }
+      break;
+    }
+    case 'quakeHeaven': {
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (!t) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      doAttack(unit, t, 1.25, { ...atkOpts, critBonus: 0.40 });
+      if (!unit.dead) { unit.stunned = true; log('    ' + unit.name + ' 因【震天动地】眩晕一回合', 'dmg'); }
+      break;
+    }
+    case 'loftyRidge': {
+      const fr = state.players[unit.owner].units.filter(x => !x.dead && x.slot < unit.slot).sort((a, b) => a.slot - b.slot)[0];
+      addEffect(unit, { kind: 'lofty', usesLeft: 3, guardId: fr ? fr.id : null, activeFrom: globalPhase + 1, expirePhase: globalPhase + 2, name: '崇山峻岭' });
+      log('    【崇山峻岭】下个敌方回合，对攻击本单位或' + (fr ? '友方' + fr.name : '（无前置友方，仅自身）') + '的敌人发动 110% 警戒反击（限 3 次）', 'good'); break;
+    }
+
+    /* ===== v1.2.9 BZ-176 ===== */
+    case 'rocketA176': {
+      const front = frontEnemy(unit.owner);
+      if (!front) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      addEffect(front, { kind: 'rideFace', sourceId: unit.id, expirePhase: Infinity, name: '骑脸' });
+      log(`    🚀 【火箭推进 甲】${front.name} 被赋予【骑脸】`, 'good');
+      const sd = computeDamage(unit, front, 0.5, 0, true, true, false, 0).dmg;
+      applyDamageToUnit(front, sd, true);
+      log(`    🚀 【火箭推进 甲】对 ${front.name} 的特殊攻击：${sd} 伤害（不计为主动攻击）`, 'dmg');
+      break;
+    }
+    case 'rocketB176': {
+      addEffect(unit, { kind: 'superSpeed', expirePhase: Infinity, name: '超高速' });
+      addEffect(unit, { kind: 'armor', value: 15, expirePhase: Infinity, name: '超高速' });
+      log('    🚀 【火箭推进 乙】获得【超高速】：装甲 +15', 'good');
+      break;
+    }
+    case 'heavyShot176': {
+      const t = frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      doAttack(unit, t, 0.75, atkOpts);
+      consumeAmmo(unit, 1);
+      break;
+    }
+    case 'barrage176': {
+      const t = frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      const n = Math.max(0, unit._ammo || 0);
+      for (let i = 0; i < n; i++) {
+        if (unit.dead || t.dead) break;
+        doAttack(unit, t, 0.75, atkOpts);
+      }
+      unit._ammo = 0;
+      unit._ammoStunPending = true;
+      log(`    🎯 【火力倾泻】共 ${n} 次 75% 溅射，消耗全部【待发弹】`, 'hl');
+      break;
+    }
+    case 'bigLuck176': {
+      if (!unit.effects.some(e => e.kind === 'superSpeed')) { log('  x 未处于【超高速】，行动落空（AP/CP 已消耗）', 'dmg'); toast('需要【超高速】'); break; }
+      let t = (rawTarget && !rawTarget.dead && isGroundUnit(rawTarget)) ? rawTarget : aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+      if (!t) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      let rounds = 0;
+      while (!unit.dead && !t.dead && (unit._ammo || 0) > 0 && rounds < 30) {
+        rounds++;
+        unit._ammo -= 1;
+        log(`    🎯 【大运来咯！】消耗 1 层【待发弹】（剩余 ${unit._ammo}）`);
+        meleeCombat(unit, t);
+        if (t.dead) {
+          const nxt = aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0];
+          if (!nxt) break;
+          t = nxt;
+        }
+      }
+      /* 1.2.10：使用【大运来咯！】后清除自身【超高速】（含其 +15 装甲） */
+      unit.effects = unit.effects.filter(e => e.kind !== 'superSpeed' && !(e.kind === 'armor' && e.name === '超高速'));
+      if (unit.effects.filter(e => e.kind === 'superSpeed').length === 0) log('    🚀 【大运来咯！】结束后清除自身【超高速】（含 +15 装甲）');
+      if ((unit._ammo || 0) <= 0) unit._ammoStunPending = true;
+      break;
+    }
+
+    /* ===== v1.2.9 Type 79 mod 0 ===== */
+    case 'answerShot': {
+      const t = (rawTarget && !rawTarget.dead) ? rawTarget : frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      addEffect(t, { kind: 'answer', sourceId: unit.id, expirePhase: globalPhase + 4, name: '回答' });
+      const landed = t.effects.some(e => e.kind === 'answer' && e.sourceId === unit.id);
+      if (landed) {
+        /* 自我惩罚属于「自身施加」，不受【超时空战士】拦截 */
+        addEffect(unit, { kind: 'answerSelf', targetId: t.id, expirePhase: globalPhase + 4, name: '回答', self: true });
+        log(`    🗣 【做出回答！】${t.name} 被赋予【回答】（2 回合）；本单位攻击不带【回答】的目标时倍率 -50%`, 'good');
+      } else {
+        log(`    🛡 ${t.name} 免疫【回答】，本单位的自我惩罚不生成`, 'good');
+      }
+      linkAnswerLinks();
+      break;
+    }
+
+    /* ===== v1.2.9 特斯拉先进坦克 ===== */
+    case 'teslaFast': {
+      addEffect(unit, { kind: 'armor', value: 15, expirePhase: globalPhase + 2, name: '高速机动' });
+      log('    ⚡ 【高速机动】装甲 +15（1 回合）', 'good');
+      break;
+    }
+    case 'teslaBurst': {
+      const t = frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      doAttack(unit, t, unit._overload ? 1.0 : 0.75, atkOpts);
+      break;
+    }
+    case 'ironCurtain': {
+      if (unit._ironCurtainUsed) { log('  x 【铁幕系统】每局仅能使用一次', 'dmg'); toast('本局已使用过'); break; }
+      unit._ironCurtainUsed = true;
+      addEffect(unit, { kind: 'armor', value: 1000000007, expirePhase: globalPhase + 4, name: '铁幕系统' });
+      log('    ⚡ 【铁幕系统】装甲 +1000000007（2 回合）', 'good');
+      break;
+    }
+    case 'teslaOverload': {
+      unit._overload = true;
+      /* 1.2.10：【过载】持续 2 回合 */
+      addEffect(unit, { kind: 'overload', expirePhase: globalPhase + 4, name: '过载' });
+      log('    ⚡ 【磁能过载】进入【过载】（2 回合）：电流绽放 100%、电流联锁 50%', 'good');
+      break;
+    }
+
+    /* ===== v1.2.9 豆丁坦克 IXV ===== */
+    case 'sneakStrike': {
+      let t = (rawTarget && !rawTarget.dead) ? rawTarget : null;
+      if (!t) {
+        const s = aliveUnits(1 - unit.owner).sort((a, b) => a.slot - b.slot);
+        t = s[s.length - 1] || null;
+      }
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      meleeCombat(unit, t);
+      break;
+    }
+
+    /* ===== v1.2.10 E 100 ===== */
+    case 'beastImpactE100': {
+      const t = frontEnemy(unit.owner);
+      if (!t) { log('  x 没有目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      doAttack(unit, t, 1.15, atkOpts);
+      if (!unit.dead && !t.dead && Math.random() < 0.5) {
+        if (stunUnit(t, 1, false)) log(`    💥 ${t.name} 被【眩晕】1 回合`, 'good');
+      }
+      break;
+    }
+
+    /* ===== v1.2.10 E 100 WT ===== */
+    case 'doomEarth': {
+      let t = (rawTarget && !rawTarget.dead && hasMeasured(rawTarget)) ? rawTarget : null;
+      if (!t) t = aliveUnits(1 - unit.owner).filter(hasMeasured).sort((a, b) => a.slot - b.slot)[0] || null;
+      if (!t) { log('  x 没有【已测距】的敌方目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空：没有已测距目标'); break; }
+      let seg = 0;
+      while (!unit.dead && !t.dead && (unit._ammo || 0) > 0 && seg < 30) {
+        seg++;
+        log(`    💥 【毁天灭地】第 ${seg} 段（本段消耗前【待发弹】${unit._ammo} 层）`, 'hl');
+        doAttack(unit, t, 1.0, { ...atkOpts, noTaunt: true });
+        if (!unit.dead) consumeAmmo(unit, 1);
+        /* 满足退出条件时立刻退出，无论弹药是否耗尽 */
+        if (t.dead || unit.dead) break;
+      }
+      break;
+    }
+
+    /* ===== v1.2.10 E 25 ===== */
+    case 'cockroach': {
+      const front3 = getValidTargets(unit, 'cockroach');
+      let t = (rawTarget && !rawTarget.dead && front3.some(x => x.id === rawTarget.id)) ? rawTarget : null;
+      if (!t) t = front3[0] || null;
+      if (!t) { log('  x 没有地面目标，行动落空（AP/CP 已消耗）', 'dmg'); toast('技能落空'); break; }
+      const layers = unit.hidden || 0;
+      const mult = 1.0 + 0.10 * layers;
+      log(`    🪳 【蟑螂】隐匿 ${layers} 层，倍率 ${Math.round(mult * 100)}%`, 'hl');
+      doAttack(unit, t, mult, atkOpts);
+      addEffect(unit, { kind: 'armor', value: 15, expirePhase: globalPhase + 2, name: '蟑螂' });
+      healUnit(unit, 10);
+      log('    🪳 【蟑螂】获得 +15 装甲（1 回合），恢复 10 HP', 'good');
+      break;
+    }
+
+    /* ===== v1.2.10 E 50 ===== */
+    case 'chaosElbow': {
+      const foe = state.players[1 - unit.owner];
+      const perm = secureShuffle(foe.units.length);
+      foe.units.forEach((u, i) => { u.slot = perm[i]; });
+      foe.units.sort((a, b) => a.slot - b.slot);
+      log(`    🌀 【混乱肘击】重排了敌方 ${foe.units.length} 个单位的站位与站位编号（含已阵亡）`, 'hl');
+      renderAll();
+      const t = aliveUnits(1 - unit.owner).filter(isGroundUnit).sort((a, b) => a.slot - b.slot)[0] || null;
+      if (!t) { log('    ⚠ 重排后没有敌方存活地面单位，特殊攻击打空', 'dmg'); break; }
+      const sd = computeDamage(unit, t, 0.5, 0, true, true, false, 0).dmg;
+      applyDamageToUnit(t, sd, true);
+      log(`    🌀 【混乱肘击】对 ${t.name} 的特殊攻击：${sd} 伤害（不计为主动攻击）`, 'dmg');
+      break;
+    }
+
+    /* ===== v1.2.10 Ju 88G-5 ===== */
+    case 'jammer88': {
+      addEffect(unit, { kind: 'jamField', activeFrom: globalPhase + 1, expirePhase: globalPhase + 2, name: '光电干扰场' });
+      log('    📡 【光电干扰场】下个敌方回合，敌方单目标主动攻击将随机改向', 'good');
+      break;
+    }
+  }
+
+  linkAnswerLinks();
+  if (unit.key === 'ad4' && !unit.dead && unit.ap === 0) { unit.ap += 1; log('    AD-4【炸弹卡车】AP 归零，立刻恢复 1 点 AP', 'good'); }
+}
+
+/* =========================================================
+   游戏结束
+   ========================================================= */
+function checkGameOver() {
+  if (gameOver) return true;   /* v1.2.10：中途已判定过，避免重复弹结算与重复写日志 */
+  const a = state.players[0].units.some(u => !u.dead);
+  const b = state.players[1].units.some(u => !u.dead);
+  if (a && b) return false;
+  gameOver = true;
+  const overlay = document.getElementById('overlay');
+  const txt = document.getElementById('overlayText');
+  const sideLabel = (pi) => (gameConfig.vsAI && pi === 1) ? 'AI（电脑）' : ('玩家 ' + (pi + 1));
+  if (a && !b) txt.textContent = '🏆 ' + sideLabel(0) + ' 获胜！';
+  else if (!a && b) txt.textContent = '🏆 ' + sideLabel(1) + ' 获胜！';
+  else txt.textContent = '同归于尽 —— 平局';
+  for (const P of state.players) P.orders = [];
+  turnRunning = false;
+  overlay.style.display = 'flex';
+  log('═══ 战斗结束 ═══', 'hl');
+  renderAll();
+  return true;
+}
+
+async function endTurn() {
+  if (gameOver || turnRunning) return;
+  if (isAI(currentPlayer)) return;
+  turnRunning = true;
+  selectedSkill = null;
+  renderAll();
+  await executeTurn(currentPlayer);
+  turnRunning = false;
+  if (checkGameOver()) { renderAll(); return; }
+  await runPhase(1 - currentPlayer);
+}
+
+async function runPhase(pi) {
+  if (gameOver) return;
+  startTurn(pi);
+  if (checkGameOver()) { renderAll(); return; }
+  if (isAI(pi)) {
+    await aiTakeTurn(pi);
+    if (checkGameOver()) { renderAll(); return; }
+    await runPhase(1 - pi);
+  }
+}
+
+/* =========================================================
+   AI
+   ========================================================= */
+function maxPoolNation(nat) {
+  const keys = Object.keys(UNIT_TEMPLATES).filter(k => {
+    if (UNIT_TEMPLATES[k].nation !== nat) return false;
+    if (k === 'ju87g' || k === 'obj704' || k === 'me163j' || k === 'e100wt') return false;
+    return true;
+  });
+  return keys.length;
+}
+
+function aiGenerateTeam() {
+  let faction = null;
+  if (gameConfig.factionLock) {
+    const pool = ['german', 'soviet', 'american', 'british'].filter(n => maxPoolNation(n) >= gameConfig.teamSize);
+    faction = pool[Math.floor(Math.random() * pool.length)] || 'soviet';
+  }
+  const team = [];
+  let guard = 0;
+  while (team.length < gameConfig.teamSize && guard < 400) {
+    guard++;
+    const keys = Object.keys(UNIT_TEMPLATES).filter(k => {
+      const t = UNIT_TEMPLATES[k];
+      if (k === 'ju87g' || k === 'obj704' || k === 'me163j' || k === 'e100wt') return false;
+      if (faction && t.nation !== faction) return false;
+      if (team.includes(k)) return false;
+      if (t.warBeast && team.some(kk => UNIT_TEMPLATES[kk].warBeast)) return false;
+      return true;
+    });
+    if (keys.length === 0) break;
+    team.push(keys[Math.floor(Math.random() * keys.length)]);
+  }
+  return team;
+}
+
+function aiEstDmg(a, d, mult) {
+  const fp = Math.floor(totalFP(a) * mult);
+  const effArmor = Math.max(0, armorOf(d));
+  const dmgMult = ARMOR_C / (effArmor + ARMOR_C);
+  return Math.max(0, Math.floor(fp * dmgMult));
+}
+function aiChooseTarget(attacker, valid) {
+  if (!valid || valid.length === 0) return null;
+  if (valid.length === 1) return valid[0];
+  let best = null, bs = -1;
+  for (const t of valid) {
+    const d = aiEstDmg(attacker, t, 1.0);
+    let s = d + (d >= t.hp ? 500 : 0) - t.hp * 0.05;
+    if (isMarked(t)) s += 30;
+    if (s > bs) { bs = s; best = t; }
+  }
+  return best;
+}
+
+const SK_META = {
+  ambush:{buff:14}, guerrilla:{atk:1.0}, closeBombard:{atk:1.0}, emergencyShot:{atk:0.75,front:true},
+  holdFast:{buff:8}, vigilance:{buff:10}, suppression:{atk:0.5,aoe:true},
+  scout:{buff:8}, diveBomb:{atk:1.0}, screamDeath:{atk:1,stun:20},
+  shockBombard:{atk:0.75}, fatherHammer:{atk:1.25,aoe:true,markOnly:true},
+  tacticalDefense:{buff:15}, armorTorrent:{heal:25,buff:18}, blitzPioneer:{buff:20},
+  highSearch:{buff:18}, flameLizard:{atk:0.9,aoe:2}, doomWeapon:{atk:1.25,aoe:true},
+  deterBombard:{atk:0.75,aoe:2}, strategicCruise:{buff:12},
+  blackDeath:{atk:0.85,cpdebuff:12}, ourMotherland:{buff:14}, pantherHunt:{atk:1.0},
+  highSpeedBomb:{atk:1.1}, purifyingFire:{atk:0.75,aoe:3,burn:20},
+  quakeFourSeas:{debuff:15}, annihilateSnipe:{atk:1.25,markOnly:true},
+  breakAssault:{atk:0.75,front:true}, apocalypse:{atk:1.5,front:true,selfStun:15},
+  beyondIntercept:{buff:16}, mustKill:{atk:1.25},
+  aaPatrol:{buff:10}, aaBarrage:{atk:1.0,airOnly:true}, aaEmergency:{atk:0.75,front:true},
+  zsuspecial:{atk:1.25,front:true},
+  empireSunset:{atk:1.5,front:true}, freedomCall:{buff:16}, heavyKill:{atk:1.5}, barrage:{atk:1.0},
+  /* 1.2.4 */
+  scoutZone:{buff:10}, groundStrafe:{atk:0.75}, energyHunt:{atk:0.75,multiHit:2},
+  britishWings:{buff:12}, shatterBarrage:{atk:1.5}, skyNova:{atk:1.0}, allForOne:{buff:14},
+  /* 1.2.5 */
+  metalStorm:{atk:1.0,aoe:2,airOnly:true}, sovietSky:{buff:14},
+  unionSpear:{atk:1.2,groundOnly:true,front:true}, heavyAssault:{atk:1.1,front:true},
+  /* 1.2.6 */
+  armedTest:{buff:14}, veteranCore:{buff:18}, bunkerKiller:{atk:1.2,front:true},
+  /* 1.2.7 */
+  stealthRaid:{atk:1.4,groundOnly:true}, deathScythe:{atk:1.4,airOnly:true},
+  nightIntercept:{atk:1.25,airOnly:true}, royalCharge:{atk:1.0,front:true},
+  armedAmbush:{atk:1.0,front:true}, lastSamurai:{atk:1.0,front:true,groundOnly:true},
+  aaSnipeRocket:{atk:1.5,airOnly:true}, ammoLoad:{buff:12}, ragnarok:{atk:1.5,airOnly:true},
+  fuelLoad:{buff:6},
+  /* 1.2.8 */
+  blitzAssault:{atk:1.0,groundOnly:true}, mammothTrample:{atk:0.75,groundOnly:true,front:true},
+  kvMain:{atk:1.25,groundOnly:true,front:true}, kvSec:{atk:0.75,front:true}, kvRocket:{atk:0.75,aoe:3},
+  kvinKick:{atk:1.0}, terriblePeace:{atk:0.5,aoe:3,groundOnly:true,stun:20}, quakeHeaven:{atk:1.25,groundOnly:true,front:true,selfStun:15},
+  loftyRidge:{buff:14},
+  /* 1.2.9 */
+  rocketA176:{atk:0.5,front:true,debuff:4}, rocketB176:{buff:10}, heavyShot176:{atk:0.75,front:true},
+  barrage176:{atk:0.75,front:true,multiHit:2,selfStun:20}, bigLuck176:{atk:1.0,groundOnly:true,front:true,selfStun:25},
+  answerShot:{debuff:18}, teslaFast:{buff:7}, teslaBurst:{atk:0.75,front:true},
+  ironCurtain:{buff:16}, teslaOverload:{buff:9}, sneakStrike:{atk:1.0},
+  /* 1.2.10 */
+  beastImpactE100:{atk:1.15,front:true,stun:12}, doomEarth:{atk:1.0,multiHit:3},
+  cockroach:{atk:1.0,groundOnly:true}, chaosElbow:{atk:0.5,groundOnly:true,front:true},
+  jammer88:{buff:14},
+};
+
+function aiScoreSkill(u, sid, P) {
+  const S = SKILLS[sid], cost = getSkillCost(u, sid);
+  if (u.ap < cost.ap || P.cp < cost.cp) return null;
+  const meta = SK_META[sid];
+  if (!meta) return null;
+  if (isSkillLocked(u, sid)) return null;
+  if (sid === 'ragnarok' && !u.effects.some(e => e.kind === 'preload')) return null;
+  if (sid === 'fuelLoad' && (Math.floor(globalPhase / 2) + 1) % 2 === 0) return null;
+  /* 1.2.9 新增条件 */
+  if (sid === 'bigLuck176' && !u.effects.some(e => e.kind === 'superSpeed')) return null;
+  if (sid === 'ironCurtain' && u._ironCurtainUsed) return null;
+  const enemies = aliveUnits(1 - u.owner);
+  if (['enemy','enemyAir','enemyGround','enemyBA','markedAir','front2Air','front2Enemy','front2Ground','front3Ground','markedGround','frontOrBack','measured'].indexOf(S.target) >= 0) {
+    if (getValidTargets(u, sid).length === 0) return null;
+  }
+  if (meta.markOnly && enemies.filter(isMarked).length === 0) return null;
+  if (meta.airOnly && enemies.filter(isAirUnit).length === 0) return null;
+  if (meta.groundOnly && enemies.filter(isGroundUnit).length === 0) return null;
+  let score = 0;
+  if (meta.atk) {
+    let tlist;
+    if (meta.aoe === true) tlist = meta.markOnly ? enemies.filter(isMarked) : enemies;
+    else if (typeof meta.aoe === 'number') tlist = enemies.slice(0, meta.aoe);
+    else if (S.target === 'enemyAir') tlist = [aiChooseTarget(u, getValidTargets(u, sid))];
+    else if (S.target === 'enemyGround') tlist = [aiChooseTarget(u, getValidTargets(u, sid))];
+    else if (S.target === 'enemy') tlist = [aiChooseTarget(u, getValidTargets(u, sid))];
+    else if (S.target === 'measured') tlist = [aiChooseTarget(u, getValidTargets(u, sid))];
+    else tlist = [frontEnemy(u.owner)].filter(x => x);
+    tlist = tlist.filter(x => x && !x.dead);
+    if (meta.airOnly) tlist = tlist.filter(isAirUnit);
+    if (meta.groundOnly) tlist = tlist.filter(isGroundUnit);
+    if (tlist.length === 0) return null;
+    const hits = meta.multiHit || 1;
+    for (const t of tlist) {
+      const d = aiEstDmg(u, t, meta.atk) * hits;
+      score += d;
+      if (d >= t.hp) score += 400;
+    }
+    if (meta.stun) score += 20;
+    if (meta.burn) score += meta.burn * tlist.length * 0.5;
+  }
+  if (meta.buff) score += meta.buff;
+  if (meta.heal) score += (u.hp < u.maxHP ? meta.heal * 0.5 : 2);
+  if (meta.debuff) score += meta.debuff * enemies.length;
+  if (meta.cpdebuff) score += meta.cpdebuff;
+  if (meta.selfStun) score -= meta.selfStun;
+  score -= cost.cp * 2 + cost.ap * 0.5;
+  return score;
+}
+
+function aiIssueOrders(pi) {
+  const P = state.players[pi];
+  for (const u of P.units) {
+    if (u.dead || u.stunned) continue;
+    let best = null, bs = -Infinity;
+    for (const sid of u.skills) {
+      const sc = aiScoreSkill(u, sid, P);
+      if (sc !== null && sc > bs) { bs = sc; best = sid; }
+    }
+    if (best === null) continue;
+    const S = SKILLS[best];
+    let targetId = null;
+    if (['enemy','enemyAir','enemyGround','enemyBA','markedAir','front2Air','front2Enemy','front2Ground','front3Ground','markedGround','frontOrBack','measured'].indexOf(S.target) >= 0) {
+      const t = aiChooseTarget(u, getValidTargets(u, best));
+      if (!t) continue;
+      targetId = t.id;
+    }
+    issueOrder(u, best, targetId);
+  }
+}
+
+async function aiTakeTurn(pi) {
+  await sleep(450);
+  aiIssueOrders(pi);
+  renderAll();
+  await sleep(600);
+  turnRunning = true;
+  renderTop();
+  await executeTurn(pi);
+  turnRunning = false;
+}
+
+/* =========================================================
+   指令下达
+   ========================================================= */
+function getValidTargets(unit, skillId) {
+  const S = SKILLS[skillId];
+  const alive = aliveUnits(1 - unit.owner);
+  if (alive.length === 0) return [];
+  if (S.target === 'measured') return alive.filter(hasMeasured).sort((a, b) => a.slot - b.slot);
+  if (S.target === 'enemyAir') return alive.filter(isAirUnit);
+  if (S.target === 'enemyGround') return alive.filter(isGroundUnit);
+  if (S.target === 'enemyBA') return alive.filter(u => u.category === 'bomber' || u.category === 'attacker');
+  if (S.target === 'markedAir') return alive.filter(u => isAirUnit(u) && isMarked(u));
+  if (S.target === 'front2Air') return alive.filter(isAirUnit).sort((a, b) => a.slot - b.slot).slice(0, 2);
+  if (S.target === 'front2Enemy') return alive.sort((a, b) => a.slot - b.slot).slice(0, 2);
+  if (S.target === 'front2Ground') return alive.filter(isGroundUnit).sort((a, b) => a.slot - b.slot).slice(0, 2);
+  /* 1.2.10：E 25【蟑螂】——敌方「前 3 个地面单位」中的 1 个（玩家自选） */
+  if (S.target === 'front3Ground') return alive.filter(isGroundUnit).sort((a, b) => a.slot - b.slot).slice(0, 3);
+  if (S.target === 'markedGround') return alive.filter(u => isGroundUnit(u) && isMarked(u));
+  /* 1.2.9 豆丁【偷袭】：最前方或最后方二选一 */
+  if (S.target === 'frontOrBack') {
+    const s = alive.slice().sort((a, b) => a.slot - b.slot);
+    const first = s[0], last = s[s.length - 1];
+    return (first && last && first.id !== last.id) ? [first, last] : (first ? [first] : []);
+  }
+  if (S.target !== 'enemy') return [];
+  if (skillId === 'annihilateSnipe') return alive.filter(u => isMarked(u));
+  /* 1.2.10：【做出回答！】可以对任意敌方目标释放，不受坦克「只能打最前方」限制 */
+  if (skillId === 'answerShot') return alive;
+  if (unit.category === 'tank') return [alive[0]];
+  return alive;
+}
+
+function trySelectSkill(uid, skillId) {
+  if (gameOver || turnRunning) return;
+  const u = findUnit(uid);
+  if (!u || u.dead) return;
+  if (isAI(u.owner)) { toast('该单位由电脑控制'); return; }
+  if (u.owner !== currentPlayer) return;
+  const P = state.players[u.owner];
+  const cost = getSkillCost(u, skillId);
+  if (u.stunned) { toast('该单位处于眩晕，无法下达指令'); return; }
+  if (P.orders.some(o => o.unitId === u.id)) { toast('该单位本回合已下达过指令'); return; }
+  if (u.ap < cost.ap || P.cp < cost.cp) { toast('AP 或 CP 不足'); return; }
+  if (isSkillLocked(u, skillId)) { toast('【亿万炮塔，亿万荣光】该技能冷却中'); return; }
+  if (skillId === 'ragnarok' && !u.effects.some(e => e.kind === 'preload')) { toast('【诸神黄昏】需要【预装填】'); return; }
+  if (skillId === 'fuelLoad' && (Math.floor(globalPhase / 2) + 1) % 2 === 0) { toast('【燃料装填】仅奇数回合可用'); return; }
+  /* 1.2.9 新增条件 */
+  if (skillId === 'bigLuck176' && !u.effects.some(e => e.kind === 'superSpeed')) { toast('【大运来咯！】需要【超高速】'); return; }
+  if (skillId === 'ironCurtain' && u._ironCurtainUsed) { toast('【铁幕系统】每局仅能使用一次'); return; }
+
+  const S = SKILLS[skillId];
+  /* v1.2.10：'measured' 也要走「先选目标」流程——【毁天灭地】可以自选目标 */
+  if (['enemy','enemyAir','enemyGround','enemyBA','markedAir','front2Air','front2Enemy','front2Ground','front3Ground','markedGround','frontOrBack','measured'].indexOf(S.target) >= 0) {
+    const valid = getValidTargets(u, skillId);
+    if (valid.length === 0) { toast('没有可攻击的目标'); return; }
+    if (valid.length === 1) { issueOrder(u, skillId, valid[0].id); return; }
+    selectedSkill = { unitId: u.id, skillId };
+    renderAll();
+  } else {
+    issueOrder(u, skillId, null);
+  }
+}
+
+function issueOrder(unit, skillId, targetId) {
+  if (gameOver || turnRunning) return;
+  const P = state.players[unit.owner];
+  const cost = getSkillCost(unit, skillId);
+  if (unit.ap < cost.ap || P.cp < cost.cp) return;
+  if (P.orders.some(o => o.unitId === unit.id)) return;
+
+  unit.ap -= cost.ap;
+  P.cp -= cost.cp;
+  /* v1.2.8 修订版：KV-6FM 的技能冷却改为在“指令真正执行”时才写入，
+     下达/取消不再影响冷却；这里只记录下达前的冷却值，便于取消时还原。 */
+  const order = { unitId: unit.id, skillId, targetId, apCost: cost.ap, cpCost: cost.cp };
+  if (unit.key === 'kv6fm') {
+    unit._skillLock = unit._skillLock || {};
+    order.prevLock = unit._skillLock[skillId] || 0;
+    order.lockApplied = false;
+  }
+  P.orders.push(order);
+
+  const tName = targetId ? (findUnit(targetId) ? findUnit(targetId).name : '?') : '';
+  log(`  ✎ ${unit.name} 下达【${SKILLS[skillId].name}】${tName ? ' → ' + tName : ''}（-${cost.ap}AP -${cost.cp}CP）`);
+  selectedSkill = null;
+  renderAll();
+}
+
+function cancelOrder(unit) {
+  if (!unit || gameOver || turnRunning) return;
+  const P = state.players[unit.owner];
+  const idx = P.orders.findIndex(o => o.unitId === unit.id);
+  if (idx < 0) return;
+  const o = P.orders[idx];
+  unit.ap = Math.min(unit.maxAP, unit.ap + o.apCost);
+  P.cp += o.cpCost;
+  /* v1.2.8 修订版：取消指令不应触发【亿万炮塔，亿万荣光】冷却 */
+  if (unit.key === 'kv6fm' && unit._skillLock) {
+    unit._skillLock[o.skillId] = o.prevLock || 0;
+  }
+  P.orders.splice(idx, 1);
+  log(`  ✎ ${unit.name} 解除指令（返还 ${o.apCost}AP ${o.cpCost}CP）`);
+  renderAll();
+}
+
+function isTargetable(uid) {
+  if (!selectedSkill || turnRunning) return false;
+  const unit = findUnit(selectedSkill.unitId);
+  if (!unit) return false;
+  return getValidTargets(unit, selectedSkill.skillId).some(t => t.id === uid);
+}
+
+/* =========================================================
+   渲染
+   ========================================================= */
+function renderUnit(u, isActive) {
+  const P = state.players[u.owner];
+  const hasOrder = P.orders.some(o => o.unitId === u.id);
+
+  if (u.dead) {
+    return `<div class="unit dead">
+      <div class="u-head"><span class="u-name">${u.name}</span><span class="u-type ${u.type}">${TYPENAME[u.type]}</span></div>
+      <div class="dead-tag">已 阵 亡</div>
+    </div>`;
+  }
+
+  const m = membersOf(u);
+  /* v1.2.10：血量一律按成员血量实时汇总，避免任何路径残留旧值 */
+  if (u.memberHPs) {
+    const hpNow = u.memberHPs.reduce((a, b) => a + b, 0);
+    if (u.hp !== hpNow) u.hp = hpNow;
+  }
+  const pct = Math.max(0, Math.min(100, u.hp / u.maxHP * 100));
+  const fillCls = pct < 30 ? 'low' : (pct < 60 ? 'mid' : '');
+
+  let tags = '';
+  if (u.stunned) tags += '<span class="tag stun">眩晕</span>';
+  if (u.hidden === 1) tags += '<span class="tag hidden">隐匿 I</span>';
+  else if (u.hidden >= 2) tags += '<span class="tag hidden">隐匿 II</span>';
+  if (AMMO_UNITS[u.key]) tags += `<span class="tag wing">待发弹×${u._ammo || 0}/${AMMO_UNITS[u.key].max}</span>`;
+  if (u.effects.some(e => e.kind === 'measuring')) tags += '<span class="tag wing">测距中</span>';
+  if (u.effects.some(e => e.kind === 'measured')) tags += '<span class="tag mark">已测距</span>';
+  if (u.effects.some(e => e.kind === 'jamField' && globalPhase < (e.expirePhase || Infinity))) tags += '<span class="tag wing">干扰场</span>';
+  if (u.teamBuffImmune) tags += '<span class="tag guard">战狠</span>';
+  if (u.debuffImmune) tags += '<span class="tag guard">超时空</span>';
+  if (u.effects.some(e => e.kind === 'superSpeed')) tags += '<span class="tag wing">超高速</span>';
+  if (u.effects.some(e => e.kind === 'answer' && globalPhase < (e.expirePhase || Infinity))) tags += '<span class="tag burn">回答</span>';
+  if (u.effects.some(e => e.kind === 'answerSelf' && globalPhase < (e.expirePhase || Infinity))) tags += '<span class="tag vuln">回答·自我惩罚</span>';
+  if (u.effects.some(e => e.kind === 'paralyze')) tags += `<span class="tag stun">麻痹×${(u.effects.find(e=>e.kind==='paralyze')||{}).stacks || 1}</span>`;
+  if (u.effects.some(e => e.kind === 'rideFace')) tags += '<span class="tag mark">骑脸</span>';
+  if (u._overload) tags += '<span class="tag wing">过载</span>';
+  if (u.effects.some(e => e.kind === 'armor' && e.value >= 1000000007)) tags += '<span class="tag guard">铁幕</span>';
+  if (u.vigilance) tags += '<span class="tag vig">警戒</span>';
+  if (u.effects.some(e => e.kind === 'taunt' && globalPhase < e.expirePhase)) tags += '<span class="tag taunt">嘲讽</span>';
+  if (u.effects.some(e => e.kind === 'strategicCruise' && globalPhase < e.expirePhase)) tags += '<span class="tag cruise">巡航</span>';
+  if (u.effects.some(e => e.kind === 'intercept')) tags += '<span class="tag cruise">截击</span>';
+  if (u.effects.some(e => e.kind === 'aaReactive' && globalPhase >= (e.activeFrom || 0) && globalPhase < (e.expirePhase || Infinity))) tags += '<span class="tag aa">防空哨戒</span>';
+  if (u.effects.some(e => e.kind === 'britishWings' && !e.used)) tags += '<span class="tag wing">不列颠之翼</span>';
+  if (u.effects.some(e => e.kind === 'is4Guard' && e.usesLeft > 0 && globalPhase < e.expirePhase)) tags += '<span class="tag guard">我为人人</span>';
+  if (isMarked(u)) tags += '<span class="tag mark">标记</span>';
+  if (vulnOf(u) > 0) tags += '<span class="tag vuln">易伤+20</span>';
+  if (u.effects.some(e => e.kind === 'burn')) tags += `<span class="tag burn">燃烧×${u.effects.find(e=>e.kind==='burn').stacks}</span>`;
+  if (hasOrder) tags += '<span class="tag order">指令已锁定</span>';
+  /* v1.2.8 修订版：把「战争巨兽」「新生代」这类常驻被动显示出来 */
+  if (u.warBeast) tags += '<span class="tag guard">战争巨兽</span>';
+  if (u.key === 't44' && u._t44fp) tags += `<span class="tag wing">新生代 +${u._t44fp}火</span>`;
+
+  let skillsHTML = '';
+  if (isActive) {
+    if (hasOrder) {
+      skillsHTML = `<div class="skill-row">
+        <span class="ordered">✔ 指令已下达</span>
+        <button class="btn-cancel" data-action="cancel" data-uid="${u.id}">解除</button>
+      </div>`;
+    } else if (!u.stunned) {
+      const btns = u.skills.map(sid => {
+        const cost = getSkillCost(u, sid);
+        const afford = u.ap >= cost.ap && P.cp >= cost.cp;
+        const sel = selectedSkill && selectedSkill.unitId === u.id && selectedSkill.skillId === sid;
+        return `<button class="btn-skill${sel ? ' sel' : ''}" data-action="skill" data-uid="${u.id}" data-skill="${sid}"
+          ${afford ? '' : 'disabled'} title="${SKILLS[sid].desc.replace(/"/g, '&quot;')}">
+          ${SKILLS[sid].name}<span class="cost">${cost.ap}AP·${cost.cp}CP</span></button>`;
+      }).join('');
+      skillsHTML = `<div class="skill-row">${btns}</div>`;
+    }
+  }
+
+  const tgt = isTargetable(u.id) ? ' targetable' : '';
+  const execCls = (executingUnitId === u.id) ? ' executing' : '';
+
+  return `<div class="unit${hasOrder ? ' locked' : ''}${tgt}${execCls}" data-uid="${u.id}">
+    <div class="u-head">
+      <span class="u-name">${u.name}</span>
+      <span class="u-type ${u.type}">${TYPENAME[u.type]}</span>
+    </div>
+    <div class="hp-bar">
+      <div class="hp-fill ${fillCls}" style="width:${pct}%"></div>
+      <span class="hp-text">${u.hp} / ${u.maxHP}</span>
+    </div>
+    <div class="u-stats">
+      <span>成员 <b>${m}/${u.maxMembers}</b></span>
+      <span>火力 <b>${totalFP(u)}</b></span>
+      <span>装甲 <b>${armorOf(u)}</b></span>
+      <span>AP <b>${u.ap}/${u.maxAP}</b></span>
+    </div>
+    <div class="tags">${tags}</div>
+    ${skillsHTML}
+  </div>`;
+}
+
+function renderSide(pi) {
+  const P = state.players[pi];
+  const el = document.getElementById('side' + pi);
+  const isActive = (currentPlayer === pi && !gameOver && !turnRunning);
+  let html = `<div class="side-header">
+      <span>${(gameConfig.vsAI && pi === 1) ? 'AI（电脑）' : '玩家 ' + (pi + 1)}</span>
+      <span class="cp-badge cp${pi}">CP ${P.cp}</span>
+    </div>`;
+  for (const u of P.units) html += renderUnit(u, isActive);
+  el.innerHTML = html;
+}
+
+function renderTop() {
+  document.getElementById('roundLabel').textContent = `第 ${Math.floor(globalPhase / 2) + 1} 回合`;
+  const tl = document.getElementById('turnLabel');
+  tl.textContent = turnRunning
+    ? '指令执行中…'
+    : `玩家 ${currentPlayer + 1} 行动阶段`;
+  tl.className = currentPlayer === 0 ? 'p0' : 'p1';
+  document.getElementById('endTurnBtn').disabled = gameOver || turnRunning || isAI(currentPlayer);
+}
+
+function renderAll() {
+  renderTop();
+  renderSide(0);
+  renderSide(1);
+}
+
+/* =========================================================
+   事件
+   ========================================================= */
+function onSideClick(e) {
+  if (turnRunning) return;
+  const actionEl = e.target.closest('[data-action]');
+  if (actionEl) {
+    e.stopPropagation();
+    const uid = parseInt(actionEl.dataset.uid, 10);
+    if (actionEl.dataset.action === 'skill') trySelectSkill(uid, actionEl.dataset.skill);
+    else if (actionEl.dataset.action === 'cancel') cancelOrder(findUnit(uid));
+    return;
+  }
+  const card = e.target.closest('.unit');
+  if (!card) return;
+  handleUnitClick(parseInt(card.dataset.uid, 10));
+}
+
+function handleUnitClick(uid) {
+  if (!selectedSkill || turnRunning) return;
+  if (!isTargetable(uid)) { toast('该目标不可选择'); return; }
+  const attacker = findUnit(selectedSkill.unitId);
+  const skillId = selectedSkill.skillId;
+  if (!attacker) { selectedSkill = null; renderAll(); return; }
+  issueOrder(attacker, skillId, uid);
+}
+
+document.getElementById('side0').addEventListener('click', onSideClick);
+document.getElementById('side1').addEventListener('click', onSideClick);
+document.getElementById('endTurnBtn').addEventListener('click', endTurn);
+document.getElementById('restartBtn').addEventListener('click', () => location.reload());
+document.getElementById('menuBtn').addEventListener('click', () => location.reload());
+
+/* =========================================================
+   选人界面
+   ========================================================= */
+function draftCount(pi) { return (draft.picks[pi] || []).filter(k => k).length; }
+function draftValid(arr) {
+  const keys = arr.filter(k => k);
+  if (gameConfig.factionLock && keys.length) {
+    const nat = UNIT_TEMPLATES[keys[0]].nation;
+    if (keys.some(k => UNIT_TEMPLATES[k].nation !== nat)) return '阵营模式：只能编入同一阵营的单位';
+  }
+  const beasts = keys.filter(k => UNIT_TEMPLATES[k].warBeast);
+  if (beasts.length > 1) return '战争巨兽不能同时携带 2 个及以上';
+  return null;
+}
+
+function renderDraft() {
+  const pool = document.getElementById('draftPool');
+  const picksEl = document.getElementById('draftPicks');
+  const prompt = document.getElementById('draftPrompt');
+  const cur = draft.picks[draft.player];
+  const pickedCount = cur.filter(k => k).length;
+  const firstKey = cur.find(k => k);
+  const firstNat = (gameConfig.factionLock && firstKey) ? UNIT_TEMPLATES[firstKey].nation : null;
+
+  const who = (gameConfig.vsAI && draft.player === 1) ? 'AI' : ('玩家 ' + (draft.player + 1));
+  const facTxt = firstNat ? (' （阵营锁定：' + NATIONNAME[firstNat] + '）') : '';
+  const slotTxt = (draftSlotSelected != null)
+    ? ('　·　已选中位置 ' + (draftSlotSelected + 1) + '：点击另一位置交换/移动，再次点击取消')
+    : '　·　点击两个已有位置可交换，点位置再点空位可移位';
+  prompt.textContent = `${who} 请选择 ${gameConfig.teamSize} 个单位（位置顺序 = 站位顺序，靠前先站前排） 已选 ${pickedCount}/${gameConfig.teamSize}${facTxt}${slotTxt}`;
+
+  /* v1.2.10：重量 / 类型 / 国别可多选（同维度为「或」，跨维度为「且」） */
+  const keysAll = Object.keys(UNIT_TEMPLATES).filter(k => k !== 'ju87g' && k !== 'obj704' && k !== 'me163j' && k !== 'e100wt');
+  const inSet = (arr, v) => arr.length === 0 || arr.indexOf(v) >= 0;
+  const keys = keysAll.filter(k => {
+    const dt = draftDisplayTemplate(k, draft.player);
+    if (!inSet(draftFilter.tier, dt.type)) return false;
+    if (!inSet(draftFilter.cat, dt.category)) return false;
+    if (!inSet(draftFilter.nation, dt.nation)) return false;
+    const isBeast = !!dt.warBeast;
+    if (draftFilter.beast === 'yes' && !isBeast) return false;
+    if (draftFilter.beast === 'no' && isBeast) return false;
+    return true;
+  });
+  pool.innerHTML = keys.length === 0
+    ? '<div id="draftEmpty">当前筛选条件下没有可编入的单位（已选中的单位仍保留在顶部）</div>'
+    : keys.map(k => {
+    const t = UNIT_TEMPLATES[k];
+    const picked = cur.indexOf(k) >= 0;
+    let natCls = 'nat-american';
+    if (t.nation === 'german') natCls = 'nat-german';
+    else if (t.nation === 'soviet') natCls = 'nat-soviet';
+    else if (t.nation === 'british') natCls = 'nat-british';
+    else if (t.nation === 'japanese') natCls = 'nat-japanese';
+
+    let displayT = t;
+    let variantBtn = '';
+    if (k === 'ju87d') {
+      const v = draft.ju87Variant[draft.player];
+      displayT = UNIT_TEMPLATES[v === 'G' ? 'ju87g' : 'ju87d'];
+      const otherV = v === 'D' ? 'G' : 'D';
+      variantBtn = `<button type="button" class="variant-toggle" data-action="toggleVariant" data-player="${draft.player}">
+        切换构型：当前 ${v} 型 → ${otherV} 型
+      </button>`;
+    }
+    if (k === 'is3') {
+      const v = draft.is3Variant[draft.player];
+      displayT = UNIT_TEMPLATES[v === 'obj704' ? 'obj704' : 'is3'];
+      const otherV = v === 'obj704' ? 'IS-3' : 'Object.704';
+      variantBtn = `<button type="button" class="variant-toggle" data-action="toggleIs3" data-player="${draft.player}">
+        切换构型：当前 ${v === 'obj704' ? 'Object.704' : 'IS-3'} → ${otherV}
+      </button>`;
+    }
+    if (k === 'me163') {
+      const v = draft.me163Variant[draft.player];
+      displayT = UNIT_TEMPLATES[v === 'japanese' ? 'me163j' : 'me163'];
+      variantBtn = `<button type="button" class="variant-toggle" data-action="toggleMe163" data-player="${draft.player}">
+        切换阵营：当前 ${v === 'japanese' ? '小日子' : '德抑智'}构型 → ${v === 'japanese' ? '德抑智' : '小日子'}构型
+      </button>`;
+    }
+    if (k === 'e100') {
+      const v = draft.e100Variant[draft.player] || 'e100';
+      displayT = UNIT_TEMPLATES[v === 'wt' ? 'e100wt' : 'e100'];
+      variantBtn = `<button type="button" class="variant-toggle" data-action="toggleE100" data-player="${draft.player}">
+        切换构型：当前 ${v === 'wt' ? 'E 100 WT' : 'E 100'} → ${v === 'wt' ? 'E 100' : 'E 100 WT'}
+      </button>`;
+    }
+
+    const cpVal = templateCP(displayT);
+    const hpTxt = displayT.members > 1
+      ? `${displayT.hp * displayT.members}<small> (${displayT.hp}×${displayT.members})</small>`
+      : `${displayT.hp}`;
+    const fpTxt = displayT.members > 1
+      ? `${displayT.fp * displayT.members}<small> (${displayT.fp}×${displayT.members})</small>`
+      : `${displayT.fp}`;
+
+    let passiveKey = k;
+    if (k === 'ju87d') passiveKey = draft.ju87Variant[draft.player] === 'G' ? 'ju87g' : 'ju87d';
+    if (k === 'is3') passiveKey = draft.is3Variant[draft.player] === 'obj704' ? 'obj704' : 'is3';
+    if (k === 'e100') passiveKey = (draft.e100Variant[draft.player] === 'wt') ? 'e100wt' : 'e100';
+    const passiveTxt = PASSIVES[passiveKey];
+    const passiveStr = Array.isArray(passiveTxt) ? passiveTxt.join('<br>') : passiveTxt;
+    const passiveHTML = passiveStr
+      ? `<div class="pc-passive">被动 · ${passiveStr}</div>`
+      : `<div class="pc-passive none">被动 · 无</div>`;
+
+    const skillsHTML = displayT.skills.map(sid => {
+      const S = SKILLS[sid];
+      return `<div class="pc-skill-line">
+        <span class="sk-name">${S.name}</span>
+        <span class="sk-cost">${S.ap}AP / ${S.cp}CP</span>
+        <div class="sk-desc">${S.desc}</div>
+      </div>`;
+    }).join('');
+
+    const outByFaction = firstNat && displayT.nation !== firstNat;
+    return `<div class="pool-card${picked ? ' picked' : ''}${outByFaction ? ' locked-out' : ''}" data-key="${k}">
+      <div class="pc-name">${displayT.name}</div>
+      <div class="pc-type"><span class="${natCls}">${NATIONNAME[displayT.nation]}</span> · ${TYPENAME[displayT.type]} · ${CATNAME[displayT.category]} · 成员 ${displayT.members}${displayT.warBeast ? ' · <b class="beast-mark">战争巨兽</b>' : ''}</div>
+      <div class="pc-stats-row">
+        <span>HP <b>${hpTxt}</b></span>
+        <span>火力 <b>${fpTxt}</b></span>
+        <span>装甲 <b>${displayT.armor}</b></span>
+        <span>AP <b>${displayT.ap}</b></span>
+        <span>CP恢复 <b>${cpVal}</b></span>
+      </div>
+      ${passiveHTML}
+      <div class="pc-skills">${skillsHTML}</div>
+      ${variantBtn}
+    </div>`;
+  }).join('');
+
+  /* v1.2.10：已选位置格——可点选交换/移位，固定显示在顶部固定栏 */
+  const slots = [];
+  for (let i = 0; i < gameConfig.teamSize; i++) {
+    const k = cur[i];
+    const sel = (draftSlotSelected === i) ? ' selected' : '';
+    if (!k) {
+      slots.push(`<div class="pick-slot empty-slot${sel}" data-slot="${i}">空位 ${i + 1}<span class="ps-hint">点击放置 / 交换</span></div>`);
+      continue;
+    }
+    const dt = draftDisplayTemplate(k, draft.player);
+    slots.push(`<div class="pick-slot filled${sel}" data-slot="${i}">
+      <div class="ps-name">${i + 1}. ${dt.name}</div>
+      <div class="ps-meta">${NATIONNAME[dt.nation]} · ${TYPENAME[dt.type]}${CATNAME[dt.category]} · 成员 ${dt.members}${dt.warBeast ? ' · 巨兽' : ''}</div>
+      <div class="ps-meta">HP <b>${dt.hp * dt.members}</b> · 火力 <b>${dt.fp * dt.members}</b> · 装甲 <b>${dt.armor}</b></div>
+    </div>`);
+  }
+  picksEl.innerHTML = slots.join('');
+
+  document.getElementById('draftConfirm').disabled = pickedCount !== gameConfig.teamSize;
+}
+
+/* v1.2.10：筛选条交互（重量/类型/国别多选，巨兽单选） */
+document.getElementById('draftFilters').addEventListener('click', e => {
+  const btn = e.target.closest('.flt-btn');
+  if (!btn) return;
+  const dim = btn.dataset.ddim, val = btn.dataset.dval;
+  if (!dim) return;
+  if (dim === 'beast') {
+    draftFilter.beast = val;
+    document.querySelectorAll('.flt-btn[data-ddim="beast"]').forEach(b => b.classList.toggle('active', b === btn));
+    renderDraft();
+    return;
+  }
+  if (val === 'all') draftFilter[dim] = [];
+  else {
+    const arr = draftFilter[dim];
+    const i = arr.indexOf(val);
+    if (i >= 0) arr.splice(i, 1); else arr.push(val);
+  }
+  document.querySelectorAll('.flt-btn[data-ddim="' + dim + '"]').forEach(b => {
+    const v = b.dataset.dval;
+    b.classList.toggle('active', v === 'all' ? draftFilter[dim].length === 0 : draftFilter[dim].indexOf(v) >= 0);
+  });
+  renderDraft();
+});
+
+document.getElementById('draftPool').addEventListener('click', e => {
+  const toggleBtn = e.target.closest('[data-action="toggleVariant"]');
+  if (toggleBtn) {
+    e.stopPropagation();
+    const pi = parseInt(toggleBtn.dataset.player, 10);
+    draft.ju87Variant[pi] = draft.ju87Variant[pi] === 'D' ? 'G' : 'D';
+    renderDraft();
+    return;
+  }
+  const toggleIs3 = e.target.closest('[data-action="toggleIs3"]');
+  if (toggleIs3) {
+    e.stopPropagation();
+    const pi = parseInt(toggleIs3.dataset.player, 10);
+    draft.is3Variant[pi] = draft.is3Variant[pi] === 'is3' ? 'obj704' : 'is3';
+    renderDraft();
+    return;
+  }
+  const toggleMe163 = e.target.closest('[data-action="toggleMe163"]');
+  if (toggleMe163) {
+    e.stopPropagation();
+    const pi = parseInt(toggleMe163.dataset.player, 10);
+    draft.me163Variant[pi] = draft.me163Variant[pi] === 'japanese' ? 'german' : 'japanese';
+    renderDraft();
+    return;
+  }
+  const toggleE100 = e.target.closest('[data-action="toggleE100"]');
+  if (toggleE100) {
+    e.stopPropagation();
+    const pi = parseInt(toggleE100.dataset.player, 10);
+    draft.e100Variant[pi] = (draft.e100Variant[pi] === 'wt') ? 'e100' : 'wt';
+    renderDraft();
+    return;
+  }
+
+  const card = e.target.closest('.pool-card');
+  if (!card) return;
+  const key = card.dataset.key;
+  const cur = draft.picks[draft.player];
+  const idx = cur.indexOf(key);
+  if (idx >= 0) { cur[idx] = null; draftSlotSelected = null; renderDraft(); return; }
+  const empty = cur.indexOf(null);
+  if (empty < 0) { toast('最多选择 ' + gameConfig.teamSize + ' 个单位'); return; }
+  const snapshot = cur.slice();
+  cur[empty] = key;
+  const err = draftValid(cur);
+  if (err) { for (let i = 0; i < cur.length; i++) cur[i] = snapshot[i]; toast(err); return; }
+  draftSlotSelected = null;
+  renderDraft();
+});
+
+/* v1.2.10：顶部位置格——点两个已有位置交换，点位置再点空位移位 */
+document.getElementById('draftPicks').addEventListener('click', e => {
+  const slotEl = e.target.closest('.pick-slot');
+  if (!slotEl) return;
+  const i = parseInt(slotEl.dataset.slot, 10);
+  if (isNaN(i)) return;
+  const cur = draft.picks[draft.player];
+  if (draftSlotSelected == null) { draftSlotSelected = i; renderDraft(); return; }
+  if (draftSlotSelected === i) { draftSlotSelected = null; renderDraft(); return; }
+  const a = draftSlotSelected, b = i;
+  draftSlotSelected = null;
+  const snapshot = cur.slice();
+  const tmp = cur[a]; cur[a] = cur[b]; cur[b] = tmp;
+  const err = draftValid(cur);
+  if (err) { for (let k = 0; k < cur.length; k++) cur[k] = snapshot[k]; toast(err); }
+  renderDraft();
+});
+
+document.getElementById('draftConfirm').addEventListener('click', () => {
+  if (draftCount(draft.player) !== gameConfig.teamSize) return;
+  if (gameConfig.vsAI) {
+    draft.picks[1] = aiGenerateTeam();
+    draft.ju87Variant[1] = Math.random() < 0.5 ? 'D' : 'G';
+    draft.is3Variant[1] = Math.random() < 0.5 ? 'is3' : 'obj704';
+    draft.me163Variant[1] = Math.random() < 0.5 ? 'german' : 'japanese';
+    draft.e100Variant[1] = Math.random() < 0.5 ? 'e100' : 'wt';
+    startGame();
+    return;
+  }
+  if (draft.player === 0) { draft.player = 1; draftSlotSelected = null; renderDraft(); }
+  else startGame();
+});
+
+function startGame() {
+  for (let pi = 0; pi < 2; pi++) {
+    state.players[pi].units = draft.picks[pi].filter(k => k).map((k, i) => {
+      let variant = null;
+      if (k === 'ju87d') variant = draft.ju87Variant[pi];
+      if (k === 'is3') variant = draft.is3Variant[pi];
+      if (k === 'me163') variant = draft.me163Variant[pi];
+      if (k === 'e100') variant = draft.e100Variant[pi];
+      const u = createUnit(k, pi, variant);
+      u.slot = i;
+      return u;
+    });
+    state.players[pi].orders = [];
+    state.players[pi].cpMods = [];
+  }
+  state.players[0].cp = 5;
+  state.players[1].cp = 8;
+
+  /* 1.2.7 T-44 新生代：开局按所有友方毛熊单位（不含自己）攻击力/防御力总和 10% 结算一次，持续整局 */
+  for (let pi = 0; pi < 2; pi++) {
+    for (const u of state.players[pi].units) {
+      if (u.key !== 't44') continue;
+      const allies = state.players[pi].units.filter(x => !x.dead && x.nation === 'soviet' && x.id !== u.id);
+      const sumAtk = allies.reduce((a, x) => a + getSingleMemberFP(x) * membersOf(x), 0);
+      const sumDef = allies.reduce((a, x) => a + x.baseArmor * membersOf(x), 0);
+      u._t44fp = Math.floor(sumAtk * 0.10);
+      const armorBonus = Math.floor(sumDef * 0.10);
+      if (armorBonus > 0) addEffect(u, { kind: 'armor', value: armorBonus, name: '新生代' });
+      log('    ⚡ ' + u.name + '【新生代】开局加成 火力 +' + u._t44fp + ' / 装甲 +' + armorBonus + '（不乘成员数，持续整局）', 'good');
+    }
+  }
+
+  document.getElementById('draftScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'flex';
+
+  log('══════════ 战斗开始 ══════════', 'hl');
+  log(`玩家1 编成：${state.players[0].units.map(u => u.name).join(' / ')}`);
+  log(`玩家2 编成：${state.players[1].units.map(u => u.name).join(' / ')}`);
+  log('提示：单位将在按下「结束回合」后按站位顺序自动执行指令。');
+
+  globalPhase = -1;
+  gameOver = false;
+  turnRunning = false;
+  executingUnitId = null;
+  log(gameConfig.vsAI ? '对战方式：AI 对战（玩家 2 由电脑操控）' : '对战方式：双人对战');
+  log('战场规模：每方 ' + gameConfig.teamSize + ' 单位' + (gameConfig.factionLock ? ' · 阵营模式' : ''));
+  runPhase(0);
+}
+
+/* =========================================================
+   模式选择
+   ========================================================= */
+function refreshPresetLabel() {
+  const size = gameConfig.teamSize === 5 ? '大战场' : '标准';
+  const fac = gameConfig.factionLock ? '阵营模式' : '不限阵营';
+  const opp = gameConfig.vsAI ? 'AI 对战' : '双人';
+  const isNormal = gameConfig.teamSize === 3 && !gameConfig.factionLock && !gameConfig.vsAI;
+  const label = isNormal ? '普通模式（标准 · 不限阵营 · 双人）' : (size + ' · ' + fac + ' · ' + opp);
+  document.getElementById('modePreset').innerHTML = '当前配置：<b>' + label + '</b>';
+}
+document.querySelectorAll('.opt-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const dim = btn.dataset.dim, val = btn.dataset.val;
+    document.querySelectorAll('.opt-btn[data-dim="' + dim + '"]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (dim === 'size') gameConfig.teamSize = parseInt(val, 10);
+    else if (dim === 'faction') gameConfig.factionLock = (val === 'lock');
+    else if (dim === 'opponent') gameConfig.vsAI = (val === 'ai');
+    refreshPresetLabel();
+  });
+});
+document.getElementById('toDraftBtn').addEventListener('click', () => {
+  document.getElementById('modeScreen').style.display = 'none';
+  document.getElementById('draftScreen').style.display = 'flex';
+  draft.player = 0;
+  draft.picks = [new Array(gameConfig.teamSize).fill(null), new Array(gameConfig.teamSize).fill(null)];
+  draft.ju87Variant = ['D', 'D'];
+  draft.is3Variant = ['is3', 'is3'];
+  draft.me163Variant = ['german', 'german'];
+  draft.e100Variant = ['e100', 'e100'];
+  draftSlotSelected = null;
+  renderDraft();
+});
+</script>
+<script>
+(function(){
+  var CL_LOG = [{"v": "v1.2.10 alpha", "groups": [
+ ["Bug 修复", ["战局中的血量显示改为每帧按成员血量实时汇总，不再出现血条与日志数字不一致。", "胜负判定改为战局中途即时结算：任一方全灭立刻结束本回合并弹出结算框；文字按对手类型显示「玩家 1 / 玩家 2 / AI（电脑）」。", "FV 430bb 183 的技能组修正为【破阵强击】【歼灭狙击】【震天动地】（【重炮灭杀】是 T28 GMC 的专属）。", "Type 79 mod 0 的【做出回答！】可对任意敌方目标释放（不再受坦克「只能打最前方」限制）；【回答】与本单位的自我惩罚改为同生共死，任一方消失另一方立刻移除。", "移除对 netplay.js 的引用，本文件为纯本地单机版本。"]],
+ ["平衡性调整", ["FV 430bb 183 新增被动【重炮坦克】：暴击伤害倍率为 200%；【震天动地】新增「本次攻击暴击率 +40%」。", "通用被动【HESH】触发条件改为「火力 ≥ 目标装甲 × 1.5」。", "T28 GMC【正面之盾】触发条件改为「与地面单位交战时」。", "Object.704 新增被动【反射装甲】，装甲 60 → 65，火力 90 → 95。", "TPV 120t gunmu HP 130 → 120；TPX 240t gummu HP 125 → 135。", "B-4【慈父铁锤】改为对站位最靠前的 3 个被【标记】敌方地面单位生效（倍率 120% → 125%），CP 7 → 6。", "Ho 229【隐身突袭】【死神巨镰】倍率 130% → 140%，AP 3 → 2，并增加 1 回合冷却（同 KV-6FM 的冷却写法，取消指令不触发）。", "轰炸机通用【威慑轰炸】CP 3 → 4。", "BZ-176 使用【大运来咯！】后清除自身【超高速】（含其 +15 装甲）。", "【待发弹】定为中立效果，不再被【黑死神】等移除增益的手段清除。", "【我们的祖国】改为 2AP / 4CP，恢复 15 HP。", "【自由在召唤】改为 +20HP，CP 6 → 5。", "【豹的狩猎】改为 2AP / 3CP，并改为可自选敌方前 3 个地面单位中的 1 个作为目标。", "【巨兽践踏】改为 2AP / 3CP。", "坦歼通用【歼灭狙击】改为对随机一个被【标记】的敌方目标发动；场上无被【标记】单位时仍可释放，执行时直接打空。", "Panzer I C【闪电突袭】同理，改为攻击站位最靠前的被【标记】敌方地面单位，可空放。", "【帝国落日】【炮平四海】AP 3 → 2，CP 不变；【重炮灭杀】CP 5 → 4。", "Ju 87D / G 单成员火力 35 → 37；【尖啸死神】3AP / 4CP，改为一次 100% 威力非溅射攻击（保留眩晕）；【必杀弹】3AP / 3CP。", "T34 重型装甲 60 → 67。", "【恐怖和平】改为前 3 个敌方地面单位，CP 4 → 5。T-50【战术防卫】CP 5 → 4。【我为人人】HP 加成 10 → 15。【磁能过载】的【过载】持续 2 回合。【天启已至】第二段改为「若目标为轻型或中型」触发。"]],
+ ["新通用被动", ["【光学测距仪】：友方回合开始时赋予所有敌方单位【测距中】；敌方回合结束后逐单位判定，该单位若在本回合没有行动则获得【已测距】，否则清除其【测距中】/【已测距】。对已阵亡单位不生效。", "【光学瞄准镜】：攻击带有【已测距】的单位时，倍率 +25%。", "【测距中】【已测距】【待发弹】均为中立效果，不受【战狠】/【超时空战士】影响，也不会被移除增益的手段清除。"]],
+ ["新单位（德抑智）", ["E 100 / E 100 WT（同一单位卡的两种构型）：E 100 重坦 HP115 火力93 装甲83，不提供 CP；主动【巨兽冲击】2AP4CP，对最前敌方 115% 攻击并有 50% 概率眩晕 1 回合。E 100 WT 重坦歼击车 HP90 火力105 装甲40，不提供 CP；被动【武器运载车】（受伤 +10%，计入倍率）【待发弹】（6 层，耗尽眩晕 3 回合）【狂暴装填】（倍率 +10%×(6−本段消耗前弹药)）；主动【毁天灭地】3AP5CP，对任意【已测距】目标连续 100% 攻击，直到目标阵亡或弹药耗尽，每段触发一次【狂暴装填】。两者共有【光学测距仪】【光学瞄准镜】；E 100 另带【E家人-1】（+5 装甲/每个友方 E 系列），E 100 WT 另带【E家人-1】（+5 火力/每个友方 E 系列）。", "E 25（轻坦歼，成员 3 / 单成员 HP27 火力35 装甲25，AP5 CP2）：被动【E家人-2】【超轻型车体】（每次回合开始获得【隐匿 I】，不叠加）；使用歼击车通用技能组并追加【隐匿埋伏】；专属【蟑螂】2AP3CP，对敌方前 3 个地面单位中的 1 个发动 100% 攻击（每层【隐匿】+10% 倍率），之后 +15 装甲 1 回合并恢复 10 HP。", "E 50（中坦，成员 2 / 单成员 HP57 火力57 装甲67，AP4 CP1）：被动【E家人-1】【重型中坦】（受伤 -10%）；专属【混乱肘击】3AP4CP，重新随机排列所有敌方单位的站位与站位编号（含已阵亡），再对最前方敌方存活地面单位发动一次 50% 特殊攻击（不计为主动攻击）。", "Ju 88G-5（中轰炸机，成员 2 / 单成员 HP45 火力45 装甲45，AP4 CP2）：被动【万能博士】（友方每存在一种单位类型，+5 火力 +5 装甲，不乘成员数）；主动【光电干扰场】3AP4CP，下个敌方回合所有敌方单目标主动攻击的指向目标随机化（目标池为全场所有存活单位，可能打到自己人；多目标 AOE 技能不受影响）。"]],
+ ["UI 界面调整", ["选人页「确认阵容」移入顶部固定栏，选择信息与按钮始终可见。", "筛选条件支持多选：重量 / 类型 / 国别同维度为「或」、跨维度为「且」；「仅战争巨兽」与「排除战争巨兽」仍为互斥单选。", "已选位置可点选交换站位：点两个已有位置互换，点一个位置再点空位即移位；所有移动都会重新校验阵营锁定与战争巨兽数量限制。"]],
+ ["本次实装的补充约定（原文未写明）", ["E 25 原文未给 AP 与 CP 值，按轻型默认 AP5 / CP2；E 50 未给 AP，按中型默认 AP4；Ju 88G-5 未给 AP / CP，按中型轰炸机 AP4 / CP2。", "E 100 与 E 100 WT 原文未写「不使用通用技能」，故按兵种各挂载坦克 / 重坦歼通用技能组，再加专属主动。", "BZ-176 清除【超高速】时连同其附带的 +15 装甲一并清除。"]]
+]},
+{"v": "v1.2.9 alpha", "groups": [["Bug 修复", ["TPV 120t gunmu【最后的武士】对装甲 ≥50 的目标并未真正无视装甲（无视装甲参数没有传入伤害结算），已修复。"]], ["平衡性调整", ["Ju 87D / Ju 87G 单成员 HP 35 → 30。", "IL-2M3 单成员 HP 30 → 37。", "AD-4 单成员 HP 30 → 33。", "T-34-85 单成员 HP 55 → 52。", "IS-3：HP 115 → 120、火力 70 → 80。", "IS-4(701) 火力 65 → 75。", "P-61B 装甲 57 → 65。", "T28 GMC：火力 90 → 95、HP 90 → 100。", "Panzer IX SuperMaus 火力 100 → 90。", "虎 II 装甲 70 → 75。"]], ["机制调整：隐匿", ["【隐匿 I】：受到的伤害 -10%。【隐匿 II】：受到的伤害 -10%，免疫【标记】，敌方广域（AOE）技能还有其他目标时不会被选为目标。", "【隐匿】不再提供火力加成；主动攻击后完全移除（被攻击不移除）。", "通用【隐匿埋伏】改为：清除自身所有【标记】并获得【隐匿 I】；若已具有【隐匿 I】，改为获得【隐匿 II】。", "单位卡上的隐匿标签改为【隐匿 I】【隐匿 II】。"]], ["新增通用被动", ["【战狠】：不接受任何团队增益（含治疗与光环类加成）。", "【超时空战士】：不接受任何外界给予的负面效果与减益。"]], ["新增单位", ["BZ-176（毛熊·重坦，成员 1 / AP3，HP100 火力90 装甲75，不提供 CP 回复）：被动 战狠 / 超时空战士 / HESH / 自动装弹机（开局 2 层【待发弹】，每次主动攻击 -1，耗尽时【眩晕】自身 2 回合并补满）；不使用通用技能；专属 火箭推进 甲（1AP2CP，给最前敌方【骑脸】并发动一次 50% 特殊攻击）、火箭推进 乙（0AP3CP，获得【超高速】，装甲 +15）、重炮射击（2AP0CP，最前敌方 75% 溅射）、火力倾泻（2AP3CP，按【待发弹】层数连续 75% 溅射并消耗全部）、大运来咯！（3AP6CP，需【超高速】，对最前敌方地面白刃战，每轮消耗 1 层【待发弹】）。", "Type 79 mod 0（毛熊·中坦，成员 2 / AP4，HP55 火力45 装甲60，CP 2）：被动 战狠 / 超时空战士 / APFSDS（目标装甲 ≥70 时改为无视装甲、倍率 -25%）/ 复合装甲（被攻击时敌方只能使用基础火力）；专属 做出回答！（2AP4CP，赋予 1 个敌方单位【回答】2 回合：带【回答】者攻击其他单位 -50%，本单位攻击不带【回答】的单位 -50%）。", "特斯拉先进坦克（毛熊·中坦，成员 2 / AP4，HP45 火力45 装甲55，CP 2）：被动 电流联锁（发动主动攻击后，对站位 = 目标站位 +1 的敌方单位追加一次 25% 特殊攻击）、EMP（受到本单位伤害者获得 1 层【麻痹】，3 层转为【眩晕】1 回合）；专属 高速机动（0AP2CP，+15 装甲 1 回合）、电流绽放（2AP0CP，最前敌方 75% 溅射）、铁幕系统（0AP6CP，+1000000007 装甲 2 回合，每局一次）、磁能过载（1AP3CP，电流绽放 100% / 电流联锁 50%）。", "豆丁坦克 IXV（小日子·轻坦，成员 3 / AP6，HP25 火力30 装甲35，CP 2）：被动 丛林战（开局即具有【隐匿 I】）；专属 偷袭 不讲武德（3AP4CP，对最前方或最后方的敌方单位发动白刃战）。"]]]}, {"v": "v1.2.8 alpha 修订版", "groups": [["Bug 修复", ["P-61B 的【夜间战斗机】【战斗箱单元】被动完全实装（此前被动文案缺失，且战斗箱单元不会触发）。", "KV-6FM 选取技能后又解除指令时，不再触发【亿万炮塔，亿万荣光】的冷却（冷却改为技能真正执行时才写入）。", "T-34-85【装甲洪流】回血后，成员数按总血量结算，不再在总血量未越过一个成员血线时提前补齐成员。", "Ho 229 的【战斗轰炸机】在 La-7【王牌座驾】的攻防判定中正确视为战斗机。", "主页与页面标题的版本号更新为 1.2.8 alpha。", "T-44-100【新生代】的火力加成没有进入卡片显示与 AI 估值（实际伤害结算中已计入），现已在总火力里体现，并在单位卡上标注「新生代 +N火」。"]], ["隐性 Bug 修正", ["B-36B 的【战斗箱单元】此前不会触发，现与 B-29A / Tu-4 D-500 / P-61B 一并纳入反伤判定。", "警戒反击、警戒拦截等被动伤害现在同样经过【超重装】【超重装+】减伤。", "【索敌】的「受到伤害 +20」改为下一个友方回合才生效（此前立即生效）。", "已阵亡的【战争巨兽】不再倒扣 1 CP。", "【防空哨戒】的状态标签此前永远不显示，已修复。", "Me 163b/J8M Autumn Water【燃料装填】的 +75% 加成若当回合主动攻击过会残留到后续回合，现当回合结束即清除。", "【闪击先驱】日志的减甲数值由 -15 更正为实际的 -10。", "【火力倾泻】日志的高亮样式类名写错导致高亮失效，已修复。", "AI 不再把【天空新星】当作仅能攻击空军（v1.2.7 已改为任意敌方单位）。"]], ["UI 调整", ["国别与单位和谐名：毛熊 / 漂亮国 / 小日子 / 德抑智 / 带嘤，所有界面文本统一替换；五式重战实验型 → TPV 120t gunmu，十式重战 240吨 实验型 → TPX 240t gummu，J8M 秋水 → J8M Autumn Water。", "单位选择页：已选单位信息（名称 / 国别 / 兵种 / HP / 火力 / 装甲）固定在页面顶部，不随页面滚动消失。", "单位选择页：新增筛选，可按轻/中/重、单位类型、国别、是否为战争巨兽过滤候选单位。"]], ["文字与显示修正", ["单位卡上的多个被动改为逐条换行显示，不再挤在同一段里。", "核心机制·伤害：改为实际公式「单段火力 × 倍率 × 暴击 × 50 ÷ (装甲+50)」，删掉旧的「max(火力−装甲,10)」。", "核心机制·成员数：补充「成员数 = ⌈总血量 ÷ 单成员血量⌉」以及回血只从前往后压紧补足。", "核心机制·CP：更正为 轻型×2 / 中型×2 / 重型×1，并补充【战争巨兽】倒扣 1 CP。", "核心机制新增【白刃战】条目：倍率、过护甲与减伤类被动、不过反伤类被动、不触发警戒。", "喀秋莎【区域覆盖】：CP 4、倍率 75%，技能名由【火力压制】更正为【火力覆盖】。", "丘吉尔【攻城坦克】技能组名称【火力压制】→【火力覆盖】。", "【火力覆盖】描述补充「每成员 -10 火力」。", "战争巨兽单位在选人卡与战场单位卡上都显示「战争巨兽」标记。"]]]}, {"v": "v1.2.8 alpha", "groups": [["Bug 修复", ["Me 163b / J8M Autumn Water 的单位卡切换后，两个构型的名称分别显示为「Me 163b（德）」与「J8M Autumn Water（日）」。"]], ["新增攻击方式：白刃战", ["白刃战仅在两个单位间进行，发动方先攻、被白刃方反击，循环直到一方阵亡。白刃倍率：火炮/轰炸机 0%、攻击机 50%、歼击车 75%、坦克/战斗机 100%。白刃伤害过护甲、过减伤类被动（超重装/超重装+），但不过反伤类被动（战斗箱单元/反射装甲），面板火力/装甲加成都生效，且不触发任何警戒。"]], ["平衡性调整", ["IL-2M3【黑死神】消耗降为 2AP 3CP。", "Panzer I C 新增【闪电突袭】（3AP5CP）：对一个被标记的敌方地面单位发动白刃战。"]], ["新增单位与通用被动", ["新通用被动【战争巨兽】：本单位不提供 CP 恢复且倒扣 1 CP，不能同时携带 2 个及以上。", "Panzer IX SuperMaus（德·重坦，HP145 火力100 装甲90，战争巨兽）：超重装+（友方德抑智单位受伤-5）；巨兽践踏（3AP2CP，前方地面75%溅射，目标为坦克则150%）。", "KV-6FM（苏·重坦，HP130 火力110 装甲65，战争巨兽）：亿万炮塔亿万荣光（不用通用技能，释放的技能3友方回合内不可再用）+ 无需转向直指柏林（白刃+15甲）；主炮开火/副炮开火/火箭炮开火/雷霆飞踢（白刃）。", "B-36B 和平缔造者（美·重轰炸机，HP110 火力95 装甲80，战争巨兽）：战斗箱单元 + 空中指挥所（友方漂亮国单位奇数回合打空+10%/打地-10%，偶数反之）；恐怖和平（3AP4CP，前2地面50%溅射并眩晕）。", "FV 430bb 183（英·重坦歼击车，HP105 火力120 装甲55，战争巨兽）：HESH（火力≥目标装甲×2则倍率+25%）；震天动地（3AP5CP，前2地面之一125%溅射后自晕）。", "TPX 240t gummu（日·重坦，HP125 火力90 装甲80，战争巨兽）：不动如山（上回合未主动攻击则+10HP+10甲1回合）；崇山峻岭（2AP4CP，下个敌方回合对攻击自身或前置友方的敌人110%警戒反击，限3次）。"]]]}, {"v": "v1.2.7 alpha", "groups": [["平衡性调整", ["B-4【慈父铁锤】作用范围改为最前方被标记的 3 个敌方单位。", "火炮通用【火力压制】改名【火力覆盖】，作用范围改为最靠前的 3 个敌方单位。", "BM-13【区域覆盖】：【火力压制】倍率改 75%、CP 降为 4；第一回合不再自动获得【校射】（第一回合不攻击，最早第二回合才有校射）。", "Me 264【末日兵器】作用范围确认为最靠前的 3 个敌方单位。", "防空炮通用【防空哨戒】改为后手警戒：敌方空中单位发动攻击时对其进行后手警戒反击（每名攻击者一次）。", "P-51H-5【天空新星】攻击目标改为任意敌方单位（不再仅限空中）。", "Me 262A：HP 90 → 100、装甲 45 → 51；【粉碎弹幕】增伤条件改为「目标为重型空军」。", "Tu-2Sh：HP 85 → 95。", "Ar 234B 新增被动【青色闪电】：攻击地面目标后，每有一个德抑智友军（不含自己）恢复 1 点 CP，每次攻击上限 3 点。"]], ["新增单位", ["Ho 229（德·重攻击机，成员1/AP3，HP90 威力95 装甲45，不提供CP回复）：被动 隐身轰炸机（主动攻击不触发任何警戒，反射装甲除外）、战斗轰炸机（部分判定视为战斗机）；使用 对地扫射/索敌/能量猎杀；专属 隐身突袭（3AP4CP，单体地面130%溅射，击杀得1AP）、死神巨镰（3AP4CP，单体空中130%溅射，击杀得1CP）。", "P-61B 黑寡妇（美·重战斗机，成员1/AP3，HP93 威力85 装甲57）：被动 夜间战斗机（偶数回合所有技能+25%、奇数回合-25%）、战斗箱单元；专属 夜战拦截（2AP2CP，对轰炸机/攻击机125%溅射）。", "征服者（英·重坦，成员1/AP3，HP105 威力80 装甲70）：被动 厚积薄发（回合开始获得前两回合造成伤害总量50%的火力，1回合）；专属 皇家铁骑（1AP3CP，对最前2个之一发动100%攻击，攻击前临时+20火力）。", "T-44-100（苏·中坦，成员2/AP4，单成员HP53 威力35 装甲35）：被动 新生代（开局按所有友方毛熊单位攻击/防御总和10%一次性加成，不乘成员、持续整局、免疫黑死神移除）；主动 武装奇袭（2AP1CP，对第三靠前的敌方地面单位100%非溅射，敌<3则打空）。", "莱茵女儿 III（德·重防空炮，成员1/AP3，单成员HP80 威力90 装甲35）：被动 对空火箭（技能仅能对空，不用防空炮通用组）；技能 弹药装填（0AP2CP，获得预装填）、对空狙击·火箭（2AP4CP，对标记空军150%溅射）、诸神黄昏（3AP5CP，需预装填，最靠前2个空军150%溅射，含重型则临时+15火力）。", "Me 163b/J8M Autumn Water（德/日双构型·轻战斗机，成员3/AP5，单成员HP32 威力30 装甲33）：被动 火箭截击机（主动攻击后眩晕自身一回合）、要地防空（友方回合结束若未主动攻击，对最靠前敌方空军75%非溅射特殊攻击）；主动 燃料装填（2AP4CP，仅奇数回合，本回合要地防空威力+75%）。", "TPV 120t gunmu（日·重坦，成员1/AP3，HP130 威力75 装甲80，不提供CP回复）：被动 失落的巨兽（无友方小日子单位时+20威力）；主动 最后的武士（2AP1CP，最前方敌方地面100%非溅射，若其装甲≥50改为50%无视装甲）。"]]]}, {"v": "v1.2.6 alpha", "groups": [["Bug 修复", ["【不列颠之翼】效果仅持续一回合，即使没有触发也会被移除。", "所有【临时】效果统一在主事件（攻击、被攻击等）结算结束后立刻结束。"]], ["平衡性调整", ["B-4 火力 120 → 110。", "Panzer I C【闪击先驱】减甲效果 -15 → -10。", "【威震八荒】基础 CP 2 → 1，新增效果：恢复 10 HP；AP 消耗 0 → 1。", "IS-2M 基础火力降为 90；【我们的祖国】新增：给所有友方毛熊单位恢复 10 HP，CP 消耗 4 → 5。", "Maus 基础火力降为 80，装甲增为 90。", "Tiger II【帝国落日】CP 6 → 5；Me 262A【粉碎弹幕】CP 5 → 4。", "被敌人主动攻击不再清除自身【隐匿】（但主动攻击仍会清除）。", "【末日兵器】作用范围改为最前的 3 个敌方单位。", "Tu-2Sh【喷火巨蜥】改为消耗 3CP 2AP，基础倍率 100%、标记倍率 125%。"]], ["新增单位", ["T34 重型（美·重坦，成员1/AP3，HP110 威力97 装甲60）：被动 APCR（攻击时若目标装甲>70，使其装甲临时-10）；主动 武装测试（2AP3CP，+15装甲+10火力，持续2回合）。", "BM-13 喀秋莎（苏·轻火炮，成员3/AP4，单成员HP30 威力45 装甲25）：被动 多管火箭炮（无【校射】威力-50%；攻击时对目标前后各一站位发动15%威力特殊攻击，不触发警戒）、炮兵校射（上回合未攻击则本回合获得【校射】并+15火力1回合）、区域覆盖（通用技【火力压制】CP降为3、倍率升至85%）。使用 B-4 通用技能组。", "十字军（英·中坦，成员2/AP4，单成员HP43 威力35 装甲47）：被动 王室护卫（受多段伤害时只接受前两段）、防破片隔板（受溅射伤害时按非溅射结算，多成员截断）。主动 老牌中坚（2AP7CP，每有一个友方单位CP-1；清除自身所有负面效果并+20装甲，持续2回合）。", "丘吉尔 AVRE（英·重坦，成员1/AP3，单成员HP105 威力80 装甲77）：被动 攻城坦克（攻击地面目标+15火力，使用火炮通用技能组）。主动 碉堡杀手（3AP5CP，对前2个敌方单位发动120%溅射，然后眩晕自身1回合）。"]]]}, {"v": "v1.2.5 alpha", "groups": [["Bug 修复", ["区域侦查作用范围修正为「一个敌方单位及其身后一个」，而非全体。", "IS-4(701) 的警戒攻击对同一目标只能触发一次，不会对同一目标打出两发。"]], ["平衡性调整", ["Spitfire IX【梅林的庇佑】生效条件改为「攻击者为空军/防空炮且自身 AP 严格大于攻击者本次攻击前的 AP」；不对警戒攻击生效。", "Maus【震慑炮击】CP 消耗改为 1、AP 消耗改为 2、倍率下调至 75%。", "P-51H-5【天空新星】改为只能攻击空中目标，奇数回合倍率改为 140%。"]], ["新增单位", ["FlakPz IV 球状闪电（德·轻防空炮，成员3/AP5，单成员HP33 火力35 装甲35）：被动 伴随防空（前方每有一个友方德抑智单位 +5火力/不乘成员 +5装甲）。专属 金属风暴（3AP5CP，对最靠前两个敌方空军各100%溅射）。", "La-7（苏·轻战斗机，成员3/AP5，单成员HP35 威力30 装甲40）：被动 王牌座驾（与战斗机交战 +10火力/不乘成员 +10装甲）。主动 祖国的天空（2AP4CP，全体友方毛熊空中单位含自身 +15火力/不乘成员 +10装甲，持续2回合）。", "Yer-2 ACh-30B（苏·中轰炸机，成员2/AP4，单成员HP49 威力49 装甲47）：被动 远程轰炸机（攻击站位≥2的单位 +10火力/不乘成员）。专属 联盟之矛（3AP2CP，+10临时火力，对最前地面单位120%溅射，本局此技能CP永久+1）。", "M26 潘兴（美·重坦，成员1/AP3，HP105 威力90 装甲55）：被动 补给路线（每回合额外回复1AP）。专属 重装突袭（3AP4CP，对最前敌方单位110%非溅射，本技能花费永久-1AP/-1CP，下限0）。"]]]}, {"v": "v1.2.4 alpha", "groups": [["修复", ["战斗箱单元改为造成非溅射伤害；所有反伤（防卫警戒、超视距截击、战斗箱单元、反射装甲）对多成员单位都在多段攻击全部结束后才结算一次。", "攻击技能无目标时 AP/CP 不退回，并在 UI 正常显示。", "【近距炮击】【豹的狩猎】【应急直射】【帝国落日】【炮平四海】【天启已至】等打最前方的技能，不会因最前方敌人被击杀而失去目标，会继续瞄准新的最前方单位。"]], ["平衡性调整", ["谢尔曼单成员 HP 40 → 45。", "【反射装甲】单次装甲衰减 10 → 5；IS-3 基础装甲 85 → 75。", "【炮平四海】倍率 150% → 175%。"]], ["新增单位类型：战斗机", ""], ["新单位", ["新增「战斗机」兵种（轻/中/重型成员3/2/1、AP5/4/3），通用技能：区域侦查、对地扫射、能量猎杀。", "Spitfire Mk.IX（英·轻战斗机 33/30/30）：梅林的庇佑、不列颠之翼。", "Me 262A（德·重战斗机 90/105/45，不提供CP回复）：火箭助推（无论站位总是最先行动、免疫战斗箱单元）、粉碎弹幕。", "P-51H-5 超野马（美·轻战斗机 35/32/35）：超越极限、天空新星。", "IS-4(701)（苏·重坦 125/65/80）：联盟坚盾、我为人人。"]]]}, {"v": "v1.2.3 alpha", "groups": [["平衡性调整", ["IS-3 装甲 65 → 85。", "虎 II 火力 75 → 100。", "T28 GMC 威力 95 → 90。", "AD-4 单成员威力 33 → 30。", "谢尔曼【自由在召唤】CP 6 → 5，装甲增益 +15 → +10。"]]]}, {"v": "v1.2.2 alpha", "groups": [["UI 调整", ["IS-3 / 704 工程的互斥关系改为像 Ju 87D / Ju 87G 一样切换构型。"]], ["新增单位类型：防空炮", ""], ["新单位", ["新增「防空炮」兵种（轻/中/重型），通用技能：防空哨戒、对空弹幕、应急平射。", "ZSU-57-2（苏·中防空炮 50/45/45）：手动瞄准、天启已至。", "虎 II（德·重坦 110/70/75 AP3，不提供CP回复）：最终兵器（血量≤50%时+10护甲+15火力）、帝国落日。", "M4A4 谢尔曼（美·中坦，单成员40/40/50 AP4）：流水线生产（每3回合回复等同1成员血量）、自由在召唤。", "T28 GMC（美·重坦歼击车 90/75/95）：正面之盾（对坦克+15护甲）、重炮灭杀。", "AD-4 天袭者（美·轻攻击机 AP4，单成员30/33/40）：炸弹卡车、火力倾泻。"]]]}, {"v": "v1.2.1 alpha", "groups": [["大改动", ["实装「溅射伤害」机制：明确区分溅射与非溅射攻击（警戒类、游击侦查、近距炮击、应急直射、尖啸死神、震慑炮击、豹的狩猎为非溅射；其余攻击与燃烧为溅射）。", "伤害公式改为：（基础伤害 + 所有累加伤害）× 所有累乘倍率 ×（受击方装甲 ÷(受击方装甲+50)）；超重装改为在全部伤害结算结束后 -5。"]], ["平衡性调整", ["Ar 234B HP→50、装甲→45；IS-3 HP→115、装甲→65、威力→70。", "反射装甲公式改为 min(潜在伤害×当前装甲/2/攻击者装甲, 60)，视为溅射。", "IS-3 重装集群移至 704，704 移除反射装甲。", "超视距截击 CP 5→7（后又回调至 6）；704 威力 95→105、天启已至 CP 3→4、装甲 70→60。", "B-29A【涤罪圣火】对象由全体改为最前 3 个；慈父铁锤 CP 9→7、倍率 115%→120%。", "Ju 87D 斯图卡 HP 30→35、装甲 25→35。", "新增可切换构型 Ju 87G 斯图卡（其余不变）：被动 航炮攻击机（攻击前临时减对方20装甲，攻击后立即回复）、专属 必杀弹（4AP5CP，125%攻击）。", "技能改名：704【天启已至】→【炮平四海】、IS-3【威震四海】→【威震八荒】。", "B-29A 基础火力 90→80；704 基础火力 95→90；Ar 234B 专属改为 1AP3CP。", "攻击机通用【俯冲轰炸】CP→2；Panther 每层隐匿对专属倍率贡献 25%→50%（最大100%）；必杀弹 CP 下调至 4；T-34-85 单成员血量→55。"]]]}, {"v": "v1.1.4 alpha", "groups": [["新增单位与调整", ["Ar 234B（德·中攻击机，只提供1点CP回复，AP与重型相同，40/55/35）：错位优势（攻击者与自身站位不同时+20临时装甲，结算后立即移除）、高速轰炸（3AP4CP，125%攻击，用后本技能威力永久-25%，下限75%）。", "B-29A 超级空中堡垒（美·重轰炸机 110/75/90）：战斗箱单元（受主动攻击时对攻击者造成等同装甲50%伤害，自身装甲永久-5）、涤罪圣火（3AP6CP，全体75%并附带【燃烧II】）。", "IS-3（苏·重坦 125/75/75）：重装集群、反射装甲、威震四海。", "Object.704（苏·重坦歼击车 105/95/70，不与IS-3同选）：歼灭狙击、破阵强击、天启已至。", "Tu-4 D-500（苏·重轰炸机 100/80/75）：战斗箱单元、超视距截击（3AP5CP，下个敌方回合对每个行动敌人125%警戒反击）。", "同期调整：Tu-2Sh 威力上调至105；Ar 234B 被动护甲降至10、专属倍率120%、衰减20%、下限60%。"]]]}, {"v": "v1.1.3 alpha", "groups": [["平衡性调整", ["轻型攻击机 AP 降为 4；各类型 CP 回复量改为 轻2 / 中2 / 重1。", "轻攻通用【索敌】CP→3；IL-2M3 火力→27、装甲→48，新增被动「面包与空气」（每2回合回10HP，生效则+10装甲2回合）。", "T-34-85【装甲洪流】CP→4、HP恢复→25；T-70 装甲→55 并改名 T-50；IS-2 改名 IS-2M；B-4 专属消耗6→9、倍率125%→115%、装甲35→40。"]], ["新增被动", ["B-4 集群之力、Ju-87D 俯冲轰炸机(+15%暴击)、IS-2M 胜利旗帜、Me 264 跨洋轰炸、T-34-85 中流砥柱、T-50 近卫骑士、Maus 超重装(保底伤害10→5)。"]], ["新增单位", ["Panzer V A 豹式（德·中坦，只提供1点CP回复，50/50/55）：豹的狩猎（3AP5CP，100%攻击，每层隐匿倍率+25%）。", "注：胜利旗帜 / 我们的祖国对多成员单位的加成不乘成员数。"]]]}, {"v": "v1.1.2 alpha", "groups": [["平衡性调整", ["B-4 火力回调至 120；IS-2 火力下调至 100。", "Maus 火力→85、装甲→85、血量→140；移除 Panzer II G，替换为 Panzer I C。", "IS-2 专属改为【我们的祖国】（2AP4CP，全体友方毛熊单位+10火力+10装甲持续2回合，可叠加），替换原「巨兽冲击」。"]]]}, {"v": "v1.1.1 alpha", "groups": [["Bug", ["防卫警戒依旧无法正常触发。"]], ["新增单位与单位类型", ["Panzer I C（轻坦，6点AP，HP35 护甲25 火力30）：闪击先驱（4AP3CP，全体敌方【标记】并-15装甲1回合，特殊短标记）。", "Tu-2Sh（重攻击机 85/50/95）：高空搜寻、喷火巨蜥。", "新增「重型轰炸机」类型，通用技能：威慑轰炸、战略巡航。", "Me 264（重轰炸机 110/70/80）：末日兵器（3AP8CP，仅存本单位时免费，全体125%，用后-40火力2回合可叠加）。", "IL-2M3（轻攻击机 30/55/30）：黑死神（3AP4CP，85%攻击并移除增益，敌方CP恢复-1持续2回合）。"]]]}, {"v": "v1.1 alpha", "groups": [["初版单位阵容", ["Ju 87D 斯图卡（轻攻 30/35/25）：尖啸死神。", "IS-2（重坦 110/110/65）：巨兽冲击。", "B-4（重火炮 75/110/35）：慈父铁锤。", "Panzer VIII Maus（重坦 150/80/80，不提供CP回复）：震慑炮击。", "T-70（轻坦 40/25/45）：战术防卫。", "Panzer II G（轻坦 35/20/35）：区域侦查。", "T-34-85（中坦 45/45/45）：装甲洪流。"]], ["基础机制奠基", ["确立双人对战、独立 CP 池、AP 每回合固定回复、站位与前后排、成员数掉血、标记/眩晕/暴击等核心规则，以及各兵种通用技能组。"]]]}];
+  var CL_CORE = [["伤害", "单段伤害 = ⌊单段火力 × 倍率 × 暴击倍率 × 50 ÷ (装甲 + 50)⌋，之后再叠加易伤/减伤补正（易伤在护甲结算之后加入，【超重装】【超重装+】【隐匿】等在最后固定结算）。装甲只减免伤害，与成员数无关。"], ["隐匿", "【隐匿 I】：受到的伤害 -10%。【隐匿 II】：受到的伤害 -10%，免疫【标记】；敌方广域（AOE）技能还有其他目标时不会被选为目标。主动攻击后【隐匿】完全移除（被攻击不会移除）。通用【隐匿埋伏】会先清除自身所有【标记】，再按已有层数提升为 I / II。"], ["成员数", "轻型3 / 中型2 / 重型1。计算用伤害 = 单成员火力 × 存活成员数；成员数恒等于 ⌈总血量 ÷ 单成员血量⌉。一次过量伤害可同时扣多名成员（不掉血截断）；HP 上限 = 单体血量 × 满成员数，回血可回复已损失成员（只会从前往后压紧补足）。"], ["AP（行动点）", "每个单位独立计数，每回合回复 1（非回满）。轻/中/重型初始 AP 为 5/4/3。"], ["CP（指挥点）", "双方各自独立的共享池。每回合回复 = 轻型数×2 + 中型数×2 + 重型数×1；被消灭的单位不提供 CP，【战争巨兽】额外倒扣 1 CP。开局 5 CP，后手方 +3。下达指令时预扣/锁定，不允许超支。"], ["站位", "双方各选若干单位编入队伍，选将顺序 = 站位顺序，靠前站前排。坦克只能攻击站位最靠前的敌方单位，其余兵种无此限制。"], ["回合与行动", "一个友方回合 + 一个敌方回合 = 一回合。每回合每个单位只行动一次；本阶段只是下达指令，按下「结束回合」后按站位顺序自动执行，随后进入敌方回合。"], ["白刃战", "只在两个单位之间进行：发动方先攻、被白刃方反击，循环直到一方阵亡（上限 300 次循环）。白刃倍率：火炮 / 轰炸机 0%、攻击机 50%、坦克歼击车 75%、坦克 / 战斗机 100%。白刃伤害过护甲、过减伤类被动（超重装 / 超重装+），但不过反伤类被动（战斗箱单元 / 反射装甲）；面板火力与装甲加成都生效，且不触发任何警戒。"], ["眩晕 / 标记 / 暴击", "眩晕：跳过目标的下一个行动阶段（可叠加为多回合）。标记：所有【标记】只持续 2 回合（短标记 1 回合）。暴击：造成 150% 倍率伤害，基础概率 10%；拥有【重炮坦克】的单位暴击伤害为 200%。"], ["中立效果", "【测距中】【已测距】【待发弹】属于中立效果：不受【战狠】【超时空战士】的接受/拒绝判定影响，也不会被【黑死神】这类「移除增益」的效果清除。"], ["待发弹 / 已测距", "【待发弹】：开局按单位配置携带若干层，每次主动攻击消耗 1 层；层数归零时不立即眩晕，而是在本方回合结束时统一结算（眩晕后补满）。【已测距】：由【光学测距仪】在敌方回合结束时判定产生，持续到下一次判定为止。"], ["其它", "小数向下取整；重名角色不能重复编入；所有技能都会占用本单位本回合的行动；被眩晕单位无法下达/执行指令，但 AP/CP 照常恢复。"]];
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function renderLog(){
+    var out='';
+    for(var i=CL_LOG.length-1;i>=0;i--){
+      var v=CL_LOG[i];
+      out+='<div class="cl-ver"><span class="vt">'+esc(v.v)+'</span>'+(i===0?'<span class="latest">当前版本</span>':'')+'</div>';
+      for(var g=0;g<v.groups.length;g++){
+        var grp=v.groups[g], title=grp[0], items=grp[1];
+        if(typeof items==='string'){ out+='<div class="cl-group"><div class="gh">'+esc(title)+'</div></div>'; continue; }
+        out+='<div class="cl-group"><div class="gh">'+esc(title)+'</div><ul>';
+        for(var k=0;k<items.length;k++){ out+='<li>'+esc(items[k])+'</li>'; }
+        out+='</ul></div>';
+      }
+    }
+    return out;
+  }
+  function renderCore(){
+    var out='';
+    for(var i=0;i<CL_CORE.length;i++){
+      out+='<div class="cl-rule"><div class="rt">'+esc(CL_CORE[i][0])+'</div><div class="rd">'+esc(CL_CORE[i][1])+'</div></div>';
+    }
+    return out;
+  }
+  var ov=document.getElementById('clOverlay');
+  var body=document.getElementById('clBody');
+  function show(tab){
+    body.innerHTML = (tab==='core') ? renderCore() : renderLog();
+    var tabs=document.querySelectorAll('#clOverlay .cltab');
+    for(var i=0;i<tabs.length;i++){ tabs[i].classList.toggle('active', tabs[i].getAttribute('data-cl')===tab); }
+    ov.classList.add('show'); body.scrollTop=0;
+  }
+  var btn=document.getElementById('changelogBtn');
+  if(btn) btn.addEventListener('click', function(){ show('log'); });
+  document.getElementById('clClose').addEventListener('click', function(){ ov.classList.remove('show'); });
+  var tabs=document.querySelectorAll('#clOverlay .cltab');
+  for(var i=0;i<tabs.length;i++){ tabs[i].addEventListener('click', function(){ show(this.getAttribute('data-cl')); }); }
+  ov.addEventListener('click', function(e){ if(e.target===ov) ov.classList.remove('show'); });
+})();
+</script>
+</body>
+</html>
